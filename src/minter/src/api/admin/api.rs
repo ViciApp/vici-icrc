@@ -288,6 +288,9 @@ fn rollback_manual_mint_begin(reserve_id: u64, idempotency_key: Option<&str>) {
 
 /// Applies the outcome of a manual top-up's ledger mint to the state: the reserve's lock and
 /// counters (see [`rebalance::settle_mint`]) and the idempotency key of the request.
+///
+/// The key is freed for a retry only when the ledger did not mint.  After an unknown outcome it
+/// stays pending, so the same request cannot mint a second time.
 fn settle_manual_topup(
     state: &mut State,
     arg: &ManualTopupArg,
@@ -295,7 +298,7 @@ fn settle_manual_topup(
     outcome: Result<Nat, MintError>,
 ) -> Result<ManualTopupResponse, MinterError> {
     let idempotency_key = arg.idempotency_key.as_deref();
-    let key_can_be_reused = outcome.is_err();
+    let key_can_be_reused = matches!(outcome, Err(MintError::NotMinted(_)));
 
     match rebalance::settle_mint(state, arg.reserve_id, &arg.amount, now_ns, outcome) {
         Ok(block_index) => {

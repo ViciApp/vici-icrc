@@ -1,7 +1,7 @@
 use candid::{Nat, Principal};
 use ic_cdk::{
     api::time,
-    call::{Call, CallFailed},
+    call::{Call, CallErrorExt, CallFailed},
 };
 use icrc_ledger_types::icrc1::{
     account::Account,
@@ -51,17 +51,29 @@ impl From<MintError> for MinterError {
         match error {
             MintError::NotMinted(e) => e,
             MintError::OutcomeUnknown(cause) => MinterError::LedgerError {
-                message: format!("Transfer outcome unknown: {cause}"),
+                message: format!(
+                    "Transfer outcome unknown, the ledger may have minted: {cause}. \
+                     The reserve stays locked: check the ledger, then call \
+                     release_stuck_mint_state"
+                ),
             },
         }
     }
 }
 
 /// Sorts a failed `icrc1_transfer` call into [`MintError`].
+///
+/// Only a clean reject proves the ledger changed nothing.  Any other failure,
+/// such as a ledger that trapped after it had applied the transfer, leaves the
+/// outcome open.
 fn transfer_call_failed(error: &CallFailed) -> MintError {
-    MintError::NotMinted(MinterError::LedgerError {
-        message: format!("Transfer call failed: {error:?}"),
-    })
+    if error.is_clean_reject() {
+        MintError::NotMinted(MinterError::LedgerError {
+            message: format!("Transfer call failed: {error:?}"),
+        })
+    } else {
+        MintError::OutcomeUnknown(format!("transfer call failed: {error:?}"))
+    }
 }
 
 /// Mints `amount` tokens to `to` by calling `icrc1_transfer` on the ledger.
@@ -71,6 +83,9 @@ fn transfer_call_failed(error: &CallFailed) -> MintError {
 /// as a success (idempotent replay).
 ///
 /// `memo_text` is truncated to 32 bytes and attached to the transaction.
+///
+/// The call waits for the ledger's answer without a deadline: a call that
+/// gives up waiting cannot tell whether the tokens were created.
 pub(crate) async fn mint_to(
     ledger_id: Principal,
     to: &Account,
@@ -87,14 +102,13 @@ pub(crate) async fn mint_to(
         created_at_time: Some(time()),
     };
 
-    let response = Call::bounded_wait(ledger_id, "icrc1_transfer")
+    let response = Call::unbounded_wait(ledger_id, "icrc1_transfer")
         .with_arg(arg)
         .await
         .map_err(|e| transfer_call_failed(&e))?;
+    // The ledger replied, so it ran the transfer code: a reply that cannot be read may be a mint.
     let (result,) = response.candid_tuple().map_err(|e| {
-        MintError::NotMinted(MinterError::LedgerError {
-            message: format!("Transfer response decode failed: {e:?}"),
-        })
+        MintError::OutcomeUnknown(format!("transfer response decode failed: {e:?}"))
     })?;
 
     match result {

@@ -19,6 +19,12 @@ fn release_mint_lock(reserve_id: u64) {
 /// Applies the outcome of a ledger mint to the state: the mint lock, the
 /// lifetime counter and the rate-limit events of the reserve.
 ///
+/// * Minted: the amount is counted and the lock released.
+/// * Not minted: nothing is counted and the lock released.
+/// * Outcome unknown: nothing is counted and the lock **stays**, so nothing else mints to the
+///   reserve on top of tokens that may already exist.  A controller checks the ledger and calls
+///   `release_stuck_mint_state`.
+///
 /// Returns the ledger block index of the mint.
 pub(crate) fn settle_mint(
     state: &mut State,
@@ -29,10 +35,11 @@ pub(crate) fn settle_mint(
 ) -> Result<Nat, MinterError> {
     let block_index = match outcome {
         Ok(block_index) => block_index,
-        Err(e) => {
+        Err(e @ MintError::NotMinted(_)) => {
             state.reserve_mint_inflight.remove(&reserve_id);
             return Err(e.into());
         }
+        Err(e @ MintError::OutcomeUnknown(_)) => return Err(e.into()),
     };
 
     state.reserve_mint_inflight.remove(&reserve_id);
