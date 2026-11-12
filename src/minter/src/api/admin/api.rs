@@ -15,8 +15,11 @@ use crate::{
         GlobalPolicy, IdempotencyEntry, IdempotencyRecord, MintEvent, MinterError, ReserveConfig,
         ReserveRecord,
     },
-    services::{ledger, rebalance, reserve},
-    state::STATE,
+    services::{
+        ledger::{self, MintError},
+        rebalance, reserve,
+    },
+    state::{State, STATE},
 };
 
 // ---------------------------------------------------------------------------
@@ -261,21 +264,65 @@ fn release_stuck_mint_state(
 // Mint coordination (no `await` inside these closures)
 // ---------------------------------------------------------------------------
 
+/// Frees an idempotency key that is still pending for `reserve_id`, so it can be used again.
+fn drop_pending_key(state: &mut State, reserve_id: u64, idempotency_key: Option<&str>) {
+    if let Some(k) = idempotency_key {
+        let drop_pending = matches!(
+            state.idempotency.get(k),
+            Some(IdempotencyRecord::Pending {
+                reserve_id: rid,
+            }) if *rid == reserve_id
+        );
+        if drop_pending {
+            state.idempotency.remove(k);
+        }
+    }
+}
+
 fn rollback_manual_mint_begin(reserve_id: u64, idempotency_key: Option<&str>) {
     STATE.with_borrow_mut(|s| {
         s.reserve_mint_inflight.remove(&reserve_id);
-        if let Some(k) = idempotency_key {
-            let drop_pending = matches!(
-                s.idempotency.get(k),
-                Some(IdempotencyRecord::Pending {
-                    reserve_id: rid,
-                }) if *rid == reserve_id
-            );
-            if drop_pending {
-                s.idempotency.remove(k);
-            }
-        }
+        drop_pending_key(s, reserve_id, idempotency_key);
     });
+}
+
+/// Applies the outcome of a manual top-up's ledger mint to the state: the reserve's lock and
+/// counters (see [`rebalance::settle_mint`]) and the idempotency key of the request.
+fn settle_manual_topup(
+    state: &mut State,
+    arg: &ManualTopupArg,
+    now_ns: u64,
+    outcome: Result<Nat, MintError>,
+) -> Result<ManualTopupResponse, MinterError> {
+    let idempotency_key = arg.idempotency_key.as_deref();
+    let key_can_be_reused = outcome.is_err();
+
+    match rebalance::settle_mint(state, arg.reserve_id, &arg.amount, now_ns, outcome) {
+        Ok(block_index) => {
+            if let Some(k) = idempotency_key {
+                state.idempotency.insert(
+                    String::from(k),
+                    IdempotencyRecord::Completed(IdempotencyEntry {
+                        ledger_block_index: block_index.clone(),
+                        minted_amount: arg.amount.clone(),
+                        reserve_id: arg.reserve_id,
+                        executed_at_ns: now_ns,
+                    }),
+                );
+            }
+            Ok(ManualTopupResponse {
+                reserve_id: arg.reserve_id,
+                minted_amount: arg.amount.clone(),
+                ledger_block_index: block_index,
+            })
+        }
+        Err(e) => {
+            if key_can_be_reused {
+                drop_pending_key(state, arg.reserve_id, idempotency_key);
+            }
+            Err(e)
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -452,56 +499,10 @@ async fn manual_topup_reserve_impl(
                 None => format!("topup:{}", arg.reserve_id),
             };
 
-            let block_index = match ledger::mint_to(
-                ledger_id,
-                &config.account,
-                arg.amount.clone(),
-                &memo,
-            )
-            .await
-            {
-                Ok(b) => b,
-                Err(e) => {
-                    rollback_manual_mint_begin(arg.reserve_id, idempotency_key);
-                    return Err(e);
-                }
-            };
+            let minted =
+                ledger::mint_to(ledger_id, &config.account, arg.amount.clone(), &memo).await;
 
-            STATE.with_borrow_mut(|s| -> Result<(), MinterError> {
-                s.reserve_mint_inflight.remove(&arg.reserve_id);
-                let record = s.reserves.get_mut(&arg.reserve_id).ok_or_else(|| {
-                    MinterError::InternalInvariantViolated {
-                        reason: String::from(
-                            "reserve missing after successful ledger mint; call release_stuck_mint_state if needed",
-                        ),
-                    }
-                })?;
-                record.lifetime_minted += arg.amount.clone();
-                record.mint_events.push(MintEvent {
-                    timestamp_ns: now,
-                    amount: arg.amount.clone(),
-                });
-                reserve::prune_old_events(&mut record.mint_events, now);
-
-                if let Some(k) = idempotency_key {
-                    s.idempotency.insert(
-                        String::from(k),
-                        IdempotencyRecord::Completed(IdempotencyEntry {
-                            ledger_block_index: block_index.clone(),
-                            minted_amount: arg.amount.clone(),
-                            reserve_id: arg.reserve_id,
-                            executed_at_ns: now,
-                        }),
-                    );
-                }
-                Ok(())
-            })?;
-
-            Ok(ManualTopupResponse {
-                reserve_id: arg.reserve_id,
-                minted_amount: arg.amount,
-                ledger_block_index: block_index,
-            })
+            STATE.with_borrow_mut(|s| settle_manual_topup(s, &arg, now, minted))
         }
     }
 }
@@ -585,4 +586,100 @@ async fn preview_rebalance_all_reserves() -> Vec<PreviewRebalanceReserveResult> 
         results.push(preview_inner(id).await.into());
     }
     results
+}
+
+#[cfg(test)]
+mod tests {
+    use candid::Nat;
+
+    use super::{settle_manual_topup, ManualTopupArg};
+    use crate::{
+        model::{IdempotencyRecord, MinterError, ReserveRecord},
+        services::{ledger::MintError, reserve::tests::sample_config},
+        state::State,
+    };
+
+    const RESERVE: u64 = 7;
+    const KEY: &str = "topup-2026-11";
+    const NOW_NS: u64 = 1_000;
+
+    fn topup() -> ManualTopupArg {
+        ManualTopupArg {
+            reserve_id: RESERVE,
+            amount: Nat::from(60_u64),
+            idempotency_key: Some(String::from(KEY)),
+        }
+    }
+
+    /// A state with one reserve whose keyed manual top-up is waiting on the ledger.
+    fn state_mid_topup() -> State {
+        let mut state = State::default();
+        state.reserves.insert(
+            RESERVE,
+            ReserveRecord {
+                config: sample_config(),
+                lifetime_minted: Nat::from(40_u64),
+                mint_events: Vec::new(),
+            },
+        );
+        state.reserve_mint_inflight.insert(RESERVE);
+        state.idempotency.insert(
+            String::from(KEY),
+            IdempotencyRecord::Pending {
+                reserve_id: RESERVE,
+            },
+        );
+        state
+    }
+
+    #[test]
+    fn minted_completes_the_key() {
+        let mut state = state_mid_topup();
+
+        let response =
+            settle_manual_topup(&mut state, &topup(), NOW_NS, Ok(Nat::from(3_u64))).unwrap();
+
+        assert_eq!(response.ledger_block_index, Nat::from(3_u64));
+        assert_eq!(response.minted_amount, Nat::from(60_u64));
+        assert_eq!(state.reserves[&RESERVE].lifetime_minted, Nat::from(100_u64));
+        assert!(!state.reserve_mint_inflight.contains(&RESERVE));
+        assert!(matches!(
+            state.idempotency.get(KEY),
+            Some(IdempotencyRecord::Completed(entry))
+                if entry.ledger_block_index == 3_u64 && entry.minted_amount == 60_u64
+        ));
+    }
+
+    #[test]
+    fn not_minted_frees_the_key_for_a_retry() {
+        let mut state = state_mid_topup();
+        let not_minted = MintError::NotMinted(MinterError::LedgerError {
+            message: String::from("Transfer error: TemporarilyUnavailable"),
+        });
+
+        let settled = settle_manual_topup(&mut state, &topup(), NOW_NS, Err(not_minted));
+
+        assert!(matches!(settled, Err(MinterError::LedgerError { .. })));
+        assert_eq!(state.reserves[&RESERVE].lifetime_minted, Nat::from(40_u64));
+        assert!(!state.reserve_mint_inflight.contains(&RESERVE));
+        assert!(!state.idempotency.contains_key(KEY));
+    }
+
+    #[test]
+    fn unknown_outcome_keeps_the_key_pending_and_the_reserve_locked() {
+        let mut state = state_mid_topup();
+        let unknown = MintError::OutcomeUnknown(String::from("SYS_UNKNOWN"));
+
+        let settled = settle_manual_topup(&mut state, &topup(), NOW_NS, Err(unknown));
+
+        assert!(matches!(settled, Err(MinterError::LedgerError { .. })));
+        assert!(
+            matches!(
+                state.idempotency.get(KEY),
+                Some(IdempotencyRecord::Pending { reserve_id }) if *reserve_id == RESERVE
+            ),
+            "a retry with the same key must not mint a second time"
+        );
+        assert!(state.reserve_mint_inflight.contains(&RESERVE));
+    }
 }

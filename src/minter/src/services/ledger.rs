@@ -1,5 +1,8 @@
 use candid::{Nat, Principal};
-use ic_cdk::{api::time, call::Call};
+use ic_cdk::{
+    api::time,
+    call::{Call, CallFailed},
+};
 use icrc_ledger_types::icrc1::{
     account::Account,
     transfer::{Memo, TransferArg, TransferError},
@@ -28,6 +31,39 @@ pub(crate) async fn get_balance(
     Ok(balance)
 }
 
+/// Why a mint did not return a block index.
+///
+/// The two cases must never be handled alike: after `NotMinted` the caller
+/// may release its lock and try again, after `OutcomeUnknown` the tokens may
+/// exist on the ledger.
+#[derive(Debug)]
+pub(crate) enum MintError {
+    /// The ledger did not mint: the call never reached it, or it answered
+    /// with a `TransferError`.
+    NotMinted(MinterError),
+    /// The call ended without saying whether the transfer was applied; the
+    /// text says how.
+    OutcomeUnknown(String),
+}
+
+impl From<MintError> for MinterError {
+    fn from(error: MintError) -> Self {
+        match error {
+            MintError::NotMinted(e) => e,
+            MintError::OutcomeUnknown(cause) => MinterError::LedgerError {
+                message: format!("Transfer outcome unknown: {cause}"),
+            },
+        }
+    }
+}
+
+/// Sorts a failed `icrc1_transfer` call into [`MintError`].
+fn transfer_call_failed(error: &CallFailed) -> MintError {
+    MintError::NotMinted(MinterError::LedgerError {
+        message: format!("Transfer call failed: {error:?}"),
+    })
+}
+
 /// Mints `amount` tokens to `to` by calling `icrc1_transfer` on the ledger.
 ///
 /// Because the minter canister *is* the ledger's minting account, this
@@ -40,7 +76,7 @@ pub(crate) async fn mint_to(
     to: &Account,
     amount: Nat,
     memo_text: &str,
-) -> Result<Nat, MinterError> {
+) -> Result<Nat, MintError> {
     let memo_bytes: Vec<u8> = memo_text.as_bytes().iter().copied().take(32).collect();
     let arg = TransferArg {
         from_subaccount: None,
@@ -54,20 +90,72 @@ pub(crate) async fn mint_to(
     let response = Call::bounded_wait(ledger_id, "icrc1_transfer")
         .with_arg(arg)
         .await
-        .map_err(|e| MinterError::LedgerError {
-            message: format!("Transfer call failed: {e:?}"),
-        })?;
-    let (result,) = response
-        .candid_tuple()
-        .map_err(|e| MinterError::LedgerError {
+        .map_err(|e| transfer_call_failed(&e))?;
+    let (result,) = response.candid_tuple().map_err(|e| {
+        MintError::NotMinted(MinterError::LedgerError {
             message: format!("Transfer response decode failed: {e:?}"),
-        })?;
+        })
+    })?;
 
     match result {
         Ok(block_index) => Ok(block_index),
         Err(TransferError::Duplicate { duplicate_of }) => Ok(duplicate_of),
-        Err(e) => Err(MinterError::LedgerError {
+        Err(e) => Err(MintError::NotMinted(MinterError::LedgerError {
             message: format!("Transfer error: {e:?}"),
-        }),
+        })),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ic_cdk::call::{CallFailed, CallPerformFailed, CallRejected, RejectCode};
+
+    use super::{transfer_call_failed, MintError};
+
+    fn rejected(code: RejectCode) -> CallFailed {
+        CallFailed::CallRejected(CallRejected::with_rejection(
+            code as u32,
+            String::from("rejected"),
+        ))
+    }
+
+    #[test]
+    fn call_that_never_left_is_not_minted() {
+        let failed = CallFailed::CallPerformFailed(CallPerformFailed);
+        assert!(matches!(
+            transfer_call_failed(&failed),
+            MintError::NotMinted(_)
+        ));
+    }
+
+    #[test]
+    fn reject_before_the_ledger_ran_is_not_minted() {
+        for code in [
+            RejectCode::SysFatal,
+            RejectCode::SysTransient,
+            RejectCode::DestinationInvalid,
+        ] {
+            assert!(matches!(
+                transfer_call_failed(&rejected(code)),
+                MintError::NotMinted(_)
+            ));
+        }
+    }
+
+    #[test]
+    fn reject_after_the_ledger_may_have_run_is_unknown() {
+        for code in [
+            RejectCode::SysUnknown,
+            RejectCode::CanisterError,
+            RejectCode::CanisterReject,
+        ] {
+            assert!(
+                matches!(
+                    transfer_call_failed(&rejected(code)),
+                    MintError::OutcomeUnknown(_)
+                ),
+                "{code:?} does not say whether the transfer was applied"
+            );
+        }
     }
 }
