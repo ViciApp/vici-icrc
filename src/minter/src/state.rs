@@ -122,16 +122,25 @@ pub fn read_stored_state() -> StoredState {
 /// Decides which state the canister starts with after an upgrade, or why the
 /// upgrade must be refused (the caller traps with the message, which rolls
 /// the upgrade back).
+///
+/// `Arg::Init` starts a fresh state only over stable memory that was never
+/// written.  Over anything else it is refused: the stored state holds the
+/// reserves and their lifetime counters, which every mint cap is checked
+/// against, and an install argument must never be able to discard them.
 pub fn state_after_upgrade(arg: Arg, stored: StoredState) -> Result<State, &'static str> {
     match (arg, stored) {
         (Arg::Upgrade, StoredState::Valid(state)) => Ok(*state),
         (Arg::Upgrade, StoredState::Empty | StoredState::Unreadable) => {
             Err("failed to restore state from stable memory")
         }
-        (Arg::Init(init_arg), _) => Ok(State {
+        (Arg::Init(init_arg), StoredState::Empty) => Ok(State {
             ledger_id: init_arg.ledger_id,
             ..State::default()
         }),
+        (Arg::Init(_), StoredState::Valid(_) | StoredState::Unreadable) => {
+            Err("refusing the Init argument: stable memory is not empty; \
+             upgrade this canister with the Upgrade argument")
+        }
     }
 }
 
