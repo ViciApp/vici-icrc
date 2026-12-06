@@ -13,8 +13,8 @@ The patterns the minter really uses, each with an example to copy, and the anti-
 ## Errors
 
 - Every failure a caller can act on is a `MinterError` variant with the data needed to act (`model.rs:227`). Add a variant rather than a free-text `InvalidConfig` when callers need to branch on it.
-- Ledger call failures are mapped once, in the client. A failed read is `MinterError::LedgerError` with the context in the message (`services/ledger.rs:20-30`). A failed mint is a `MintError`, which keeps apart "the ledger did not mint" and "nobody knows" (`services/ledger.rs:36-47`, `:69`); a flow matches on it, and it becomes a `MinterError` only on the way out (`:49`).
-- `TransferError::Duplicate` is a success that returns the original block: `services/ledger.rs:116`.
+- Ledger call failures are mapped once, in the client. A failed read is `MinterError::LedgerError` with the context in the message (`services/ledger.rs:22-32`). A failed mint is a `MintError`, which keeps apart "the ledger did not mint" and "nobody knows" (`services/ledger.rs:38-49`); two pure functions sort every way the call can end into it, `transfer_call_failed` for a call that failed and `transfer_reply_outcome` for a reply (`:71`, `:87`). A flow matches on it, and it becomes a `MinterError` only on the way out (`:51`).
+- `TransferError::Duplicate` is a success that returns the original block: `services/ledger.rs:96`.
 - After a successful mint, a missing reserve is `InternalInvariantViolated`, never a panic: `services/rebalance.rs:95-102`.
 
 ## State

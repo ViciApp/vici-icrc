@@ -1,3 +1,5 @@
+use core::fmt::Debug;
+
 use candid::{Nat, Principal};
 use ic_cdk::{
     api::time,
@@ -76,6 +78,28 @@ fn transfer_call_failed(error: &CallFailed) -> MintError {
     }
 }
 
+/// Sorts the ledger's reply to `icrc1_transfer`, decoded or not, into a mint
+/// outcome.
+///
+/// The ledger replied, so it ran the transfer code: a reply that cannot be
+/// read may be a mint.  A reply that says `Duplicate` is a success (idempotent
+/// replay); any other `TransferError` means the ledger refused.
+fn transfer_reply_outcome<E: Debug>(
+    decoded: Result<(Result<Nat, TransferError>,), E>,
+) -> Result<Nat, MintError> {
+    let (result,) = decoded.map_err(|e| {
+        MintError::OutcomeUnknown(format!("transfer response decode failed: {e:?}"))
+    })?;
+
+    match result {
+        Ok(block_index) => Ok(block_index),
+        Err(TransferError::Duplicate { duplicate_of }) => Ok(duplicate_of),
+        Err(e) => Err(MintError::NotMinted(MinterError::LedgerError {
+            message: format!("Transfer error: {e:?}"),
+        })),
+    }
+}
+
 /// Mints `amount` tokens to `to` by calling `icrc1_transfer` on the ledger.
 ///
 /// Because the minter canister *is* the ledger's minting account, this
@@ -106,25 +130,19 @@ pub(crate) async fn mint_to(
         .with_arg(arg)
         .await
         .map_err(|e| transfer_call_failed(&e))?;
-    // The ledger replied, so it ran the transfer code: a reply that cannot be read may be a mint.
-    let (result,) = response.candid_tuple().map_err(|e| {
-        MintError::OutcomeUnknown(format!("transfer response decode failed: {e:?}"))
-    })?;
 
-    match result {
-        Ok(block_index) => Ok(block_index),
-        Err(TransferError::Duplicate { duplicate_of }) => Ok(duplicate_of),
-        Err(e) => Err(MintError::NotMinted(MinterError::LedgerError {
-            message: format!("Transfer error: {e:?}"),
-        })),
-    }
+    transfer_reply_outcome(response.candid_tuple())
 }
 
 #[cfg(test)]
 mod tests {
+    use candid::Nat;
     use ic_cdk::call::{CallFailed, CallPerformFailed, CallRejected, RejectCode};
+    use icrc_ledger_types::icrc1::transfer::TransferError;
 
-    use super::{transfer_call_failed, MintError};
+    use super::{transfer_call_failed, transfer_reply_outcome, MintError};
+
+    type Decoded = Result<(Result<Nat, TransferError>,), &'static str>;
 
     fn rejected(code: RejectCode) -> CallFailed {
         CallFailed::CallRejected(CallRejected::with_rejection(
@@ -171,5 +189,40 @@ mod tests {
                 "{code:?} does not say whether the transfer was applied"
             );
         }
+    }
+
+    #[test]
+    fn reply_with_a_block_index_is_minted() {
+        let reply: Decoded = Ok((Ok(Nat::from(12_u64)),));
+        assert_eq!(transfer_reply_outcome(reply).unwrap(), Nat::from(12_u64));
+    }
+
+    #[test]
+    fn duplicate_reply_returns_the_original_block() {
+        let reply: Decoded = Ok((Err(TransferError::Duplicate {
+            duplicate_of: Nat::from(7_u64),
+        }),));
+        assert_eq!(transfer_reply_outcome(reply).unwrap(), Nat::from(7_u64));
+    }
+
+    #[test]
+    fn reply_with_a_transfer_error_is_not_minted() {
+        let reply: Decoded = Ok((Err(TransferError::TemporarilyUnavailable),));
+        assert!(matches!(
+            transfer_reply_outcome(reply),
+            Err(MintError::NotMinted(_))
+        ));
+    }
+
+    #[test]
+    fn reply_that_does_not_decode_is_unknown() {
+        let reply: Decoded = Err("unexpected bytes");
+        assert!(
+            matches!(
+                transfer_reply_outcome(reply),
+                Err(MintError::OutcomeUnknown(_))
+            ),
+            "the ledger answered, so it may have minted"
+        );
     }
 }
