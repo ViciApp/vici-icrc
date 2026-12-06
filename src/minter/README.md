@@ -95,24 +95,19 @@ Manual top-ups accept an optional `idempotency_key`. If a mint with the same key
 
 ### Update methods (controller only)
 
-| Method                                 | Description                                          |
-| -------------------------------------- | ---------------------------------------------------- |
-| `add_reserve(AddReserveArg)`           | Registers a new reserve. Returns the assigned id.    |
-| `update_reserve(UpdateReserveArg)`     | Partially updates an existing reserve's config.      |
-| `remove_reserve(id)`                   | Removes a reserve and returns its config.            |
-| `set_global_policy(GlobalPolicy)`      | Replaces the canister-wide minting policy.           |
-| `rebalance_reserve(id)`                | Triggers a rebalance for a single reserve.           |
-| `rebalance_all_reserves()`             | Triggers a rebalance for every reserve sequentially. |
-| `manual_topup_reserve(ManualTopupArg)` | Mints a specific amount to a reserve.                |
+| Method                                 | Description                                               |
+| -------------------------------------- | --------------------------------------------------------- |
+| `add_reserve(AddReserveArg)`           | Registers a new reserve. Returns the assigned id.         |
+| `update_reserve(UpdateReserveArg)`     | Partially updates an existing reserve's config.           |
+| `remove_reserve(id)`                   | Removes a reserve and returns its config.                 |
+| `set_global_policy(GlobalPolicy)`      | Replaces the canister-wide minting policy.                |
+| `rebalance_reserve(id)`                | Triggers a rebalance for a single reserve.                |
+| `rebalance_all_reserves()`             | Triggers a rebalance for every reserve sequentially.      |
+| `manual_topup_reserve(ManualTopupArg)` | Mints a specific amount to a reserve.                     |
+| `preview_rebalance_reserve(id)`        | Dry-run: shows what a rebalance would do without minting. |
+| `preview_rebalance_all_reserves()`     | Dry-run for all reserves.                                 |
 
-### Update methods (any authenticated caller)
-
-| Method                             | Description                                               |
-| ---------------------------------- | --------------------------------------------------------- |
-| `preview_rebalance_reserve(id)`    | Dry-run: shows what a rebalance would do without minting. |
-| `preview_rebalance_all_reserves()` | Dry-run for all reserves.                                 |
-
-Preview methods are `update` (not `query`) because they make inter-canister calls to the ledger to fetch live balances.
+Preview methods are `update` (not `query`) because they make inter-canister calls to the ledger to fetch live balances. The minter pays for those calls, one per reserve, so only a controller can ask for them.
 
 ### Query methods (any authenticated caller)
 
@@ -128,7 +123,7 @@ All query methods reject anonymous callers.
 ## Access control
 
 - **Controller-only** methods use the `caller_is_controller` guard. The call is rejected before the function body runs if the caller is not a canister controller.
-- **Authenticated** methods (queries and previews) use the `caller_is_not_anonymous` guard, blocking the anonymous principal.
+- **Authenticated** methods (the queries) use the `caller_is_not_anonymous` guard, blocking the anonymous principal. They read the minter's own state and call no other canister.
 
 ## State persistence
 
