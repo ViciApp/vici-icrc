@@ -2,16 +2,17 @@
 
 Agent docs for `vici-icrc`. Start from [`AGENTS.md`](../../AGENTS.md); the rules are in [`docs/ai/code-standard.md`](./code-standard.md).
 
-| Page                                 | What it holds                                                               |
-| ------------------------------------ | --------------------------------------------------------------------------- |
-| [`governance.md`](./governance.md)   | Protected and generated paths, what needs asking, the meta-update map       |
-| [`domain.md`](./domain.md)           | The money rules: units, fees, rounding, order of operations, calls, upgrade |
-| [`structure.md`](./structure.md)     | Folder taxonomy, where new code goes, dependency direction                  |
-| [`patterns.md`](./patterns.md)       | Patterns in use, with `path:line` examples, and named anti-patterns         |
-| [`reusability.md`](./reusability.md) | Catalog of every shared function, constant, type and script                 |
-| [`testing.md`](./testing.md)         | Where tests live, how they are written, commands                            |
-| [`pr-and-ci.md`](./pr-and-ci.md)     | PR title and body, local gates, what CI and release do                      |
-| [`workflows/`](./workflows/)         | Step-by-step recipes for the changes this repo sees most                    |
+| Page                                     | What it holds                                                                       |
+| ---------------------------------------- | ----------------------------------------------------------------------------------- |
+| [`code-standard.md`](./code-standard.md) | The code standard: the numbered rules every change follows, and the truth hierarchy |
+| [`governance.md`](./governance.md)       | Protected and generated paths, what needs asking, the meta-update map               |
+| [`domain.md`](./domain.md)               | The money rules: units, fees, rounding, order of operations, calls, upgrade         |
+| [`structure.md`](./structure.md)         | Folder taxonomy, where new code goes, dependency direction                          |
+| [`patterns.md`](./patterns.md)           | Patterns in use, with `path:line` examples, and named anti-patterns                 |
+| [`reusability.md`](./reusability.md)     | Catalog of every shared function, constant, type and script                         |
+| [`testing.md`](./testing.md)             | Where tests live, how they are written, commands                                    |
+| [`pr-and-ci.md`](./pr-and-ci.md)         | PR title and body, local gates, what CI and release do                              |
+| [`workflows/`](./workflows/)             | Step-by-step recipes for the changes this repo sees most                            |
 
 Workflows:
 
