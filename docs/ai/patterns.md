@@ -13,8 +13,8 @@ The patterns the minter really uses, each with an example to copy, and the anti-
 ## Errors
 
 - Every failure a caller can act on is a `MinterError` variant with the data needed to act (`model.rs:227`). Add a variant rather than a free-text `InvalidConfig` when callers need to branch on it.
-- Ledger call failures are mapped once, in the client, to `MinterError::LedgerError` with the context in the message: `services/ledger.rs:17-27`.
-- `TransferError::Duplicate` is a success that returns the original block: `services/ledger.rs:66-72`.
+- Ledger call failures are mapped once, in the client. A failed read is `MinterError::LedgerError` with the context in the message (`services/ledger.rs:20-30`). A failed mint is a `MintError`, which keeps apart "the ledger did not mint" and "nobody knows" (`services/ledger.rs:36-47`, `:69`); a flow matches on it, and it becomes a `MinterError` only on the way out (`:49`).
+- `TransferError::Duplicate` is a success that returns the original block: `services/ledger.rs:116`.
 - After a successful mint, a missing reserve is `InternalInvariantViolated`, never a panic: `services/rebalance.rs:95-102`.
 
 ## State
@@ -37,10 +37,12 @@ Every mint, automatic or manual, follows the same five steps. The exact checks o
 1. **Lock and snapshot** in one `with_borrow_mut`: insert the id into `reserve_mint_inflight`, fail with `ReserveOperationInProgress` if it was there, clone config, counters, events and policy (`services/rebalance.rs:23-39`).
 2. **Check** with the pure functions of `services/reserve.rs` (`compute_rebalance`, `available_mint_budget`, `check_rate_limits`).
 3. **Mint** through `ledger::mint_to` with a memo naming the operation (`rebalance:{id}`, `topup:{id}:{key}`).
-4. **Commit** in a new borrow: release the lock, add to `lifetime_minted`, push a `MintEvent`, `prune_old_events` (`services/rebalance.rs:93-110`).
-5. **Release the lock on every early exit**: `release_mint_lock` (`services/rebalance.rs:10`) or `rollback_manual_mint_begin` (`api/admin/api.rs:259`). A lock left behind blocks the reserve until a controller calls `release_stuck_mint_state`.
+4. **Settle** in a new borrow, by handing the result of `mint_to` to `rebalance::settle_mint` (`services/rebalance.rs:29`), the one place that moves the counters. Minted: release the lock, add to `lifetime_minted`, push a `MintEvent`, `prune_old_events`. Not minted: release the lock. Outcome unknown: keep the lock. The table is in [the three outcomes of a mint](./domain.md#the-three-outcomes-of-a-mint). A flow with state of its own wraps it, as `settle_manual_topup` does for the idempotency key (`api/admin/manual_topup.rs:32`).
+5. **Release the lock on every exit before the mint**: `release_mint_lock` (`services/rebalance.rs:13`) or `rollback_manual_mint_begin` (`api/admin/api.rs:264`). A lock left behind, by a trap or on purpose after an unknown outcome, blocks the reserve until a controller calls `release_stuck_mint_state`.
 
-Manual top-ups add **idempotency**: a key is reserved as `Pending` in the same borrow as the lock, replayed from `Completed`, and rejected while pending (`api/admin/api.rs:369-413`).
+The settle functions take `&mut State` and `now_ns` as arguments and never touch `STATE` or `time()`, so every outcome has a unit test without a replica. Write a new one the same way.
+
+Manual top-ups add **idempotency**: a key is reserved as `Pending` in the same borrow as the lock, replayed from `Completed`, and rejected while pending (`api/admin/api.rs:372-416`).
 
 A reserve cannot be removed while it is locked or has a `Pending` key (`api/admin/api.rs:172-185`).
 
@@ -68,8 +70,8 @@ A reserve cannot be removed while it is locked or has a `Pending` key (`api/admi
 
 Do not copy these. Each is a follow-up of its own; fix one only in a PR whose purpose it is (rule 2, scoped).
 
-- **A flow in the API layer.** The manual top-up flow, with its own validation, lock, ledger call and commit, lives in `api/admin/api.rs:306-494` while the rebalance flow lives in `services/rebalance.rs`. New flows go in `services/`.
-- **Copy-paste around the mint.** The lock-and-snapshot tuple (`services/rebalance.rs:23-39`, `api/admin/api.rs:369-413`; the preview at `api/admin/api.rs:521-533` takes the same snapshot without the lock), the release-on-error `match` (`services/rebalance.rs:41-55`, `:83-91`, `api/admin/api.rs:425-455`) and the post-mint commit (`services/rebalance.rs:93-110`, `api/admin/api.rs:457-485`) are written twice or more. Extend them into one helper before adding a third caller.
+- **A flow in the API layer.** The manual top-up flow, with its own validation, lock and ledger call, lives in `api/admin/api.rs:317-451` and `api/admin/manual_topup.rs`, while the rebalance flow lives in `services/rebalance.rs`. New flows go in `services/`.
+- **Copy-paste around the mint.** The lock-and-snapshot tuple (`services/rebalance.rs:74-90`, `api/admin/api.rs:372-416`; the preview at `api/admin/api.rs:478-490` takes the same snapshot without the lock) and the release-on-error `match` (`services/rebalance.rs:92-106`) are written twice or more. Extend them into one helper before adding a third caller.
 - **Rate-limit windows written three times.** `validate_rate_limits`, `available_mint_budget` and `check_rate_limits` each list the five windows (`services/reserve.rs:59-65`, `:200-206`, `:240-246`), over two sets of constants for the same lengths (`NANOS_PER_*` at `:13-21`, `HOURS_PER_*` at `:28-36`). A sixth window would need five edits.
 - **Repeated result literals.** `compute_rebalance` builds the same zero `Skipped` result five times (`services/reserve.rs:306-411`).
 - **Twin structs and twin validators.** `AddReserveArg` and `ReserveConfig` hold the same fields (`model.rs:72`, `:132`), copied one by one in `api/admin/api.rs:44-58`, and `validate_add_reserve_arg` and `validate_reserve_config` are the same body on each (`services/reserve.rs:140`, `:157`).
