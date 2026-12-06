@@ -1,6 +1,6 @@
 # Governance
 
-What an agent may do in this repo without asking, what it must ask for, and which page to update for which kind of change. The truth hierarchy is in [`AGENTS.md`](../../AGENTS.md#6-governance) and the [standard](https://github.com/AntonioVentilii/officina/blob/main/standards/code.md#truth-hierarchy).
+What an agent may do in this repo without asking, what it must ask for, and which page to update for which kind of change. The truth hierarchy is in [`AGENTS.md`](../../AGENTS.md#6-governance) and the [standard](./code-standard.md#truth-hierarchy).
 
 ## Why this repo is sensitive
 

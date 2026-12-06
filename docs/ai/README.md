@@ -1,6 +1,6 @@
 # docs/ai
 
-Agent docs for `vici-icrc`. Start from [`AGENTS.md`](../../AGENTS.md); the universal rules are in [`officina` `standards/code.md`](https://github.com/AntonioVentilii/officina/blob/main/standards/code.md) and are not repeated here.
+Agent docs for `vici-icrc`. Start from [`AGENTS.md`](../../AGENTS.md); the rules are in [`docs/ai/code-standard.md`](./code-standard.md).
 
 | Page                                 | What it holds                                                               |
 | ------------------------------------ | --------------------------------------------------------------------------- |
