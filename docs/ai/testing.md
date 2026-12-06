@@ -2,8 +2,8 @@
 
 ## Where tests live
 
-- **Unit tests** sit in a `#[cfg(test)] mod tests` at the bottom of the file they test. Today: `services/reserve.rs` (validation, rate limits, pruning, `compute_rebalance`), `services/ledger.rs` (which failed calls and which replies mean "minted", "not minted" or "unknown"), `services/rebalance.rs` and `api/admin/manual_topup.rs` (what each mint outcome does to the lock, the counters and the idempotency key).
-- **No integration tests yet.** `pocket-ic` is a dev-dependency of the minter, but no test uses it. The ledger call itself, the lock-and-snapshot step of each flow (`services/rebalance.rs`, the manual top-up in `api/admin/api.rs`), the guards and the upgrade path (`state.rs`, `lib.rs`) have no automated test today. A change there is proven by hand on a local replica and says so in the PR.
+- **Unit tests** sit in a `#[cfg(test)] mod tests` at the bottom of the file they test. Today: `services/reserve.rs` (validation, rate limits, pruning, `compute_rebalance`), `services/ledger.rs` (which failed calls and which replies mean "minted", "not minted" or "unknown"), `services/rebalance.rs` and `api/admin/manual_topup.rs` (what each mint outcome does to the lock, the counters and the idempotency key), and `state.rs` (what an upgrade does for each argument and each content of stable memory).
+- **No integration tests yet.** `pocket-ic` is a dev-dependency of the minter, but no test uses it. The ledger call itself, the lock-and-snapshot step of each flow (`services/rebalance.rs`, the manual top-up in `api/admin/api.rs`), the guards and the reading and writing of stable memory (`state.rs`, `lib.rs`) have no automated test today. A change there is proven by hand on a local replica and says so in the PR.
 
 ## How they are written
 

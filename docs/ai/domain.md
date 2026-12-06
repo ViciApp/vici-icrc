@@ -96,8 +96,16 @@ After an unknown outcome the tokens may exist. The reserve stays locked, so noth
 ## Upgrades
 
 - `pre_upgrade` Candid-encodes the whole `State` and writes it to stable memory as a 4-byte little-endian length followed by the payload (`state.rs:58`). If it traps, the upgrade is cancelled and the old code keeps running.
-- `post_upgrade(Arg::Upgrade)` restores that state and traps if it cannot (`lib.rs:57-61`), which also cancels the upgrade.
-- `post_upgrade(Arg::Init)` does not restore anything: it starts from `State::default()` with the given ledger id (`lib.rs:62-64`). It exists for the first install over a placeholder canister and is never used on a minter that holds reserves: an upgrade of a live minter always carries `Upgrade`, and the generated `out/build.minter.args.did` is read before any deploy.
+- What an upgrade does to the state is decided in one pure function, `state::state_after_upgrade(arg, stored)` (`state.rs:130`), from the argument and from what `read_stored_state` found in stable memory: `Empty` (never written), `Unreadable` or `Valid` (`state.rs:86`, `:97`). `post_upgrade` only applies the answer or traps with it (`lib.rs:56-64`), and a trap cancels the upgrade: the canister keeps its old code and its state.
+
+  | Argument  | Stable memory           | Result                                                                                 |
+  | --------- | ----------------------- | -------------------------------------------------------------------------------------- |
+  | `Upgrade` | `Valid`                 | the stored state is restored                                                           |
+  | `Upgrade` | `Empty` or `Unreadable` | trap                                                                                   |
+  | `Init`    | `Empty`                 | a fresh state with the given ledger id (the first install over a placeholder canister) |
+  | `Init`    | `Valid` or `Unreadable` | trap: `Init` never discards a state                                                    |
+
+- An upgrade of a live minter always carries `Upgrade`, and the generated `out/build.minter.args.did` is read before any deploy. Bytes that do not decode are treated as a state, not as nothing: they may be a state a type change made unreadable. Starting over on purpose is a reinstall, never an argument.
 - Every type reachable from `State` is a stored format; see [stable state](./patterns.md#stable-state) and the [persisted-type recipe](./workflows/change-persisted-type.md).
 - The locks (`reserve_mint_inflight`) and the `Pending` idempotency keys are part of `State` and survive an upgrade. A minter upgraded while a mint is waiting on the ledger comes back with that lock set; `release_stuck_mint_state` clears it, after the owner has checked on the ledger what was minted.
 - Timers do not survive: `init` and `post_upgrade` both arm the hourly rebalance (`services/timer.rs:18`), so the first automatic rebalance is one interval after an upgrade.

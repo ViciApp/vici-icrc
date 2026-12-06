@@ -21,7 +21,7 @@ use crate::{
     },
     model::{AddReserveArg, Arg, GlobalPolicy},
     services::timer::start_rebalance_timer,
-    state::{save_state, try_restore_state, STATE},
+    state::{read_stored_state, save_state, state_after_upgrade, STATE},
 };
 
 /// Called when the canister is first installed.
@@ -49,19 +49,15 @@ fn pre_upgrade() {
 
 /// Restores canister state from stable memory after a code upgrade.
 ///
-/// Accepts `Arg::Upgrade` (normal path) or `Arg::Init` (first
-/// upgrade from a placeholder canister that had no prior state).
+/// Accepts `Arg::Upgrade` (normal path).  `Arg::Init` is accepted only for
+/// the first upgrade from a placeholder canister whose stable memory was
+/// never written; over a stored state the upgrade traps and is rolled back,
+/// see [`state_after_upgrade`].
 #[post_upgrade]
 fn post_upgrade(arg: Arg) {
-    match arg {
-        Arg::Upgrade => {
-            if !try_restore_state() {
-                trap("failed to restore state from stable memory");
-            }
-        }
-        Arg::Init(init_arg) => {
-            STATE.with_borrow_mut(|s| s.ledger_id = init_arg.ledger_id);
-        }
+    match state_after_upgrade(arg, read_stored_state()) {
+        Ok(state) => STATE.with_borrow_mut(|s| *s = state),
+        Err(reason) => trap(reason),
     }
 
     start_rebalance_timer();

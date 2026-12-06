@@ -149,6 +149,8 @@ All query methods reject anonymous callers.
 
 The entire canister state (reserves, counters, policy, idempotency map) is Candid-encoded and written to IC stable memory during `pre_upgrade`. On `post_upgrade`, the state is restored. This ensures data survives canister code upgrades.
 
+An upgrade must carry the `Upgrade` argument. The `Init` argument is for a first install; on an upgrade it is accepted only when stable memory was never written (a placeholder canister), and refused otherwise: the upgrade traps and the canister keeps its code and state. An install argument can therefore never reset the reserves or their lifetime counters. Starting over on purpose takes a reinstall.
+
 ## Duplicate account guard
 
 Each reserve must have a unique ICRC-1 account (principal + optional subaccount). The minter rejects `add_reserve` calls with an account that is already registered (`ReserveAccountAlreadyExists`). Accounts are immutable after creation — `update_reserve` does not expose an `account` field, so a reserve's account can never be changed to collide with another.

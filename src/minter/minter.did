@@ -45,7 +45,8 @@ type AddReserveResult = variant {
 type Arg = variant {
 	// Code upgrade; the canister restores state from stable memory.
 	Upgrade;
-	// First-time installation; carries the initial configuration.
+	// First-time installation; carries the initial configuration.  Refused
+	// by `post_upgrade` when stable memory already holds data.
 	Init : InitArg
 };
 // Outcome of retrieving a single reserve's information.

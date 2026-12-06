@@ -17,7 +17,8 @@ pub struct InitArg {
 /// canister knows whether it is being freshly installed or upgraded.
 #[derive(CandidType, Serialize, Deserialize, Clone, Debug)]
 pub enum Arg {
-    /// First-time installation; carries the initial configuration.
+    /// First-time installation; carries the initial configuration.  Refused
+    /// by `post_upgrade` when stable memory already holds data.
     Init(InitArg),
     /// Code upgrade; the canister restores state from stable memory.
     Upgrade,
