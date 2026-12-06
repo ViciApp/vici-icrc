@@ -91,21 +91,36 @@ A canister-wide `GlobalPolicy` provides:
 
 Manual top-ups accept an optional `idempotency_key`. If a mint with the same key was already executed, the original result (block index, amount) is returned without re-minting.
 
+### When the ledger's answer is not clear
+
+A mint ends in one of three ways, and the minter treats them differently:
+
+| Outcome         | When                                                                                                    | Lock on the reserve | Counters  | Idempotency key |
+| --------------- | ------------------------------------------------------------------------------------------------------- | ------------------- | --------- | --------------- |
+| Minted          | The ledger returned a block index (or `Duplicate`).                                                     | released            | updated   | completed       |
+| Not minted      | The call never reached the ledger, or the ledger answered with a transfer error.                        | released            | untouched | freed           |
+| Outcome unknown | The call failed in a way that does not prove the ledger did nothing, or its reply could not be decoded. | **kept**            | untouched | kept pending    |
+
+After an unknown outcome the tokens may exist. The reserve stays locked, so neither the timer nor a manual call can mint to it again, and a retry with the same key is refused. A controller looks the transfer up on the ledger (memo `rebalance:<id>` or `topup:<id>:<key>`), then calls `release_stuck_mint_state`. If the ledger did mint, the reserve's `lifetime_minted` does not include that amount: lower its `lifetime_received_maximum` by the same amount before releasing.
+
+The mint call waits for the ledger without a deadline, so a slow ledger delays the answer instead of producing an unknown outcome.
+
 ## API reference
 
 ### Update methods (controller only)
 
-| Method                                 | Description                                               |
-| -------------------------------------- | --------------------------------------------------------- |
-| `add_reserve(AddReserveArg)`           | Registers a new reserve. Returns the assigned id.         |
-| `update_reserve(UpdateReserveArg)`     | Partially updates an existing reserve's config.           |
-| `remove_reserve(id)`                   | Removes a reserve and returns its config.                 |
-| `set_global_policy(GlobalPolicy)`      | Replaces the canister-wide minting policy.                |
-| `rebalance_reserve(id)`                | Triggers a rebalance for a single reserve.                |
-| `rebalance_all_reserves()`             | Triggers a rebalance for every reserve sequentially.      |
-| `manual_topup_reserve(ManualTopupArg)` | Mints a specific amount to a reserve.                     |
-| `preview_rebalance_reserve(id)`        | Dry-run: shows what a rebalance would do without minting. |
-| `preview_rebalance_all_reserves()`     | Dry-run for all reserves.                                 |
+| Method                                          | Description                                                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `add_reserve(AddReserveArg)`                    | Registers a new reserve. Returns the assigned id.                                           |
+| `update_reserve(UpdateReserveArg)`              | Partially updates an existing reserve's config.                                             |
+| `remove_reserve(id)`                            | Removes a reserve and returns its config.                                                   |
+| `set_global_policy(GlobalPolicy)`               | Replaces the canister-wide minting policy.                                                  |
+| `rebalance_reserve(id)`                         | Triggers a rebalance for a single reserve.                                                  |
+| `rebalance_all_reserves()`                      | Triggers a rebalance for every reserve sequentially.                                        |
+| `manual_topup_reserve(ManualTopupArg)`          | Mints a specific amount to a reserve.                                                       |
+| `release_stuck_mint_state(ReleaseStuckMintArg)` | Clears a reserve's mint lock (and a pending key) after a controller has checked the ledger. |
+| `preview_rebalance_reserve(id)`                 | Dry-run: shows what a rebalance would do without minting.                                   |
+| `preview_rebalance_all_reserves()`              | Dry-run for all reserves.                                                                   |
 
 Preview methods are `update` (not `query`) because they make inter-canister calls to the ledger to fetch live balances. The minter pays for those calls, one per reserve, so only a controller can ask for them.
 

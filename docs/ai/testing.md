@@ -2,15 +2,15 @@
 
 ## Where tests live
 
-- **Unit tests** sit in a `#[cfg(test)] mod tests` at the bottom of the file they test. Today that is `src/minter/src/services/reserve.rs:425`: the tests over validation, rate limits, pruning and `compute_rebalance`.
-- **No integration tests yet.** `pocket-ic` is a dev-dependency of the minter, but no test uses it. The flows that lock, call the ledger and commit (`services/rebalance.rs`, the manual top-up in `api/admin/api.rs`), the guards, the idempotency keys and the upgrade path (`state.rs`, `lib.rs`) have no automated test today. A change there is proven by hand on a local replica and says so in the PR.
+- **Unit tests** sit in a `#[cfg(test)] mod tests` at the bottom of the file they test. Today: `services/reserve.rs` (validation, rate limits, pruning, `compute_rebalance`), `services/ledger.rs` (which failed calls and which replies mean "minted", "not minted" or "unknown"), `services/rebalance.rs` and `api/admin/manual_topup.rs` (what each mint outcome does to the lock, the counters and the idempotency key).
+- **No integration tests yet.** `pocket-ic` is a dev-dependency of the minter, but no test uses it. The ledger call itself, the lock-and-snapshot step of each flow (`services/rebalance.rs`, the manual top-up in `api/admin/api.rs`), the guards and the upgrade path (`state.rs`, `lib.rs`) have no automated test today. A change there is proven by hand on a local replica and says so in the PR.
 
 ## How they are written
 
 Copy the style of `services/reserve.rs`:
 
 - One behaviour per `#[test]`, named for the behaviour in snake case with no `test_` prefix (`redundant_test_prefix` is denied): `caps_at_max_topup_per_rebalance`, `rejects_empty_label`.
-- Fixtures are small builder functions in the test module (`sample_config`, `sample_policy`, `services/reserve.rs:439-465`); a test mutates the field it is about.
+- Fixtures are small builder functions in the test module (`sample_config`, `sample_policy`, `services/reserve.rs:448`); a test mutates the field it is about. `sample_config` is `pub(crate)` so the other test modules build their reserve from it instead of writing a second one.
 - Time is a parameter: pass `now_ns` built from the window constants (`NANOS_PER_HOUR * 2`), never call `time()`.
 - Amounts are `Nat::from(1000_u64)` style literals in base units, with the suffix separated (`unseparated_literal_suffix` is denied).
 - Assert the outcome a caller sees: the `RebalanceAction`, the `mint_amount`, or `matches!(r, Err(MinterError::RateLimitExceeded { .. }))`.
@@ -31,6 +31,7 @@ A change to a rule in [`domain.md`](./domain.md) comes with tests for:
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | A rule in `services/reserve.rs`                   | a unit test in its `mod tests`                                                                                                         |
 | New logic in a flow                               | extract the decision into a pure function in `reserve.rs` and unit-test that                                                           |
+| What a flow writes after an `await`               | a function that takes `&mut State` and the result of the call, like `settle_mint`, with one test per outcome                           |
 | Locking, idempotency, upgrade or ledger behaviour | a PocketIC integration test under `src/minter/tests/` (ask first: it is the first one, and needs the ledger wasm from `npm run build`) |
 
 ## Commands

@@ -2,13 +2,13 @@
 
 What must stay true about VICI supply, and how the code keeps it true today. Read this before touching an amount, a cap, a fee, the mint path, a ledger call or an upgrade. The product view is in [`TOKENOMICS.md`](../../TOKENOMICS.md) and [`src/minter/README.md`](../../src/minter/README.md); this page is the engineering contract. Paths are relative to `src/minter/src/` unless they start with `scripts/` or a file at the root.
 
-A change that would break a rule here is not a refactor: stop and ask the owner. A suspected break already in the code is reported to the owner in private (this repository is public), never in a PR, an issue or a comment.
+A change that would break a rule here is not a refactor: stop and ask the owner. A suspected break already in the code is reported in the open, as an issue or a PR, as [governance](./governance.md) says.
 
 ## The invariants
 
-1. **Only the minter mints.** The ledger's minting account is the minter canister, never a person (`scripts/build.ledger.args.sh` refuses the deploying identity), and the ledger starts with `initial_balances = vec {}`. Every VICI in existence came from `ledger::mint_to` (`services/ledger.rs:38`).
-2. **The minter mints only to registered reserves.** `mint_to` is called from two places, the rebalance (`services/rebalance.rs:84`) and the manual top-up (`api/admin/api.rs:442`), both with the account of a `ReserveRecord`. There is no endpoint that mints to an arbitrary account, and a reserve's account never changes after `add_reserve`.
-3. **Every mint is counted.** A successful mint adds its exact amount to the reserve's `lifetime_minted` and pushes a `MintEvent` (`services/rebalance.rs:103-108`, `api/admin/api.rs:466-471`). The caps and rate limits below are only as good as these two counters: they must equal what the ledger really minted to that reserve.
+1. **Only the minter mints.** The ledger's minting account is the minter canister, never a person (`scripts/build.ledger.args.sh` refuses the deploying identity), and the ledger starts with `initial_balances = vec {}`. Every VICI in existence came from `ledger::mint_to` (`services/ledger.rs:113`).
+2. **The minter mints only to registered reserves.** `mint_to` is called from two places, the rebalance (`services/rebalance.rs:135`) and the manual top-up (`api/admin/api.rs:446`), both with the account of a `ReserveRecord`. There is no endpoint that mints to an arbitrary account, and a reserve's account never changes after `add_reserve`.
+3. **Every mint is counted.** A successful mint adds its exact amount to the reserve's `lifetime_minted` and pushes a `MintEvent`, in one place that both flows call: `rebalance::settle_mint` (`services/rebalance.rs:29`). The caps and rate limits below are only as good as these two counters: they must equal what the ledger really minted to that reserve. When the ledger's answer does not say whether it minted, nothing is counted and the reserve stays locked until a controller has checked the ledger: see [the three outcomes of a mint](#the-three-outcomes-of-a-mint).
 4. **No reserve receives more than its `lifetime_received_maximum`.** Checked before every mint against `lifetime_minted` (`services/reserve.rs:378-394`, `api/admin/api.rs:345-353`).
 5. **The 1,000,000,000 VICI commitment is the sum of those maximums.** The minter does not check the sum: `scripts/init.reserves.sh` does, once, when the reserves are registered. `remove_reserve` discards a reserve's counters, and `update_reserve` can raise or clear a maximum, so both are owner decisions about supply, not housekeeping.
 6. **One mint at a time per reserve.** `reserve_mint_inflight` holds the reserve id from before the first `await` until the commit (see [the mint pattern](./patterns.md#mint)).
@@ -23,7 +23,7 @@ A change that would break a rule here is not a refactor: stop and ask the owner.
 
 ## Fees
 
-- **A mint pays no fee.** `mint_to` sends `fee: None` (`services/ledger.rs:49`): a transfer from the minting account creates tokens and the reserve receives exactly `amount`. That equality is what lets `lifetime_minted` count ledger supply; never add a fee to a mint or subtract one from the amount recorded.
+- **A mint pays no fee.** `mint_to` sends `fee: None` (`services/ledger.rs:124`): a transfer from the minting account creates tokens and the reserve receives exactly `amount`. That equality is what lets `lifetime_minted` count ledger supply; never add a fee to a mint or subtract one from the amount recorded.
 - **The ledger's transfer fee is `100_000` base units** (0.001 VICI), `TRANSFER_FEE` in `scripts/build.ledger.args.sh`, sent at install and again in every ledger upgrade argument. It applies to transfers between accounts; the minter never pays or collects it and holds no balance.
 - **The minter does no burn accounting.** For the ledger a transfer to the minting account is a burn; `lifetime_minted` is gross and never goes down.
 
@@ -40,25 +40,37 @@ A rule that needs a ratio (a percentage, a pro-rata share) is a new kind of rule
 
 ## Order of operations
 
-### Rebalance (`services/rebalance.rs:22`)
+### Rebalance (`services/rebalance.rs:73`)
 
-1. **Lock and snapshot**, one borrow: the reserve exists, its id goes into `reserve_mint_inflight` (already there: `ReserveOperationInProgress`), and the flow clones the ledger id, the config, `lifetime_minted`, `mint_events` and the global policy (`:23-39`).
-2. **Read the balance** from the ledger (`:41`).
+1. **Lock and snapshot**, one borrow: the reserve exists, its id goes into `reserve_mint_inflight` (already there: `ReserveOperationInProgress`), and the flow clones the ledger id, the config, `lifetime_minted`, `mint_events` and the global policy (`:74-90`).
+2. **Read the balance** from the ledger (`:92`).
 3. **Compute** with `reserve::compute_rebalance` (`services/reserve.rs:294`): `MintingDisabled` is an error; a disabled reserve or one with `allow_auto_rebalance = false` is `Skipped`; the raw amount is the larger of the cyclical deficit `target_balance - balance` and the lifetime deficit `lifetime_received_minimum - lifetime_minted`; then the caps, in this order: `max_topup_per_rebalance`, room under `max_balance`, room under `lifetime_received_maximum`, the global `max_mint_per_operation`.
-4. **Rate limits, as a soft cap**: read `now`, shrink the amount to `available_mint_budget`, skip if the budget is zero (`:61-80`).
-5. **Mint** with memo `rebalance:{id}` (`:82-91`).
-6. **Commit**, one borrow: release the lock, add the amount to `lifetime_minted`, push a `MintEvent` stamped with the `now` of step 4, prune events older than a year (`:93-110`).
+4. **Rate limits, as a soft cap**: read `now`, shrink the amount to `available_mint_budget`, skip if the budget is zero (`:112-131`).
+5. **Mint** with memo `rebalance:{id}` (`:133-135`).
+6. **Settle**, one borrow, with `settle_mint` (`:29`, called at `:137`): what happens to the lock and the counters depends on [the outcome of the mint](#the-three-outcomes-of-a-mint). After a mint: release the lock, add the amount to `lifetime_minted`, push a `MintEvent` stamped with the `now` of step 4, prune events older than a year.
 
-Any error in steps 2 to 5 releases the lock and records nothing.
+An error in steps 2 to 4 releases the lock and records nothing.
 
-### Manual top-up (`api/admin/api.rs:364`)
+### Manual top-up (`api/admin/api.rs:367`)
 
-1. **Idempotency, lock and snapshot**, one borrow: a `Completed` key returns the stored response without minting; a `Pending` key is `IdempotencyOperationInProgress`; then the reserve exists, the lock is taken and the key is stored as `Pending` (`:369-413`).
-2. **Validate**, same message, no `await` before it: minting enabled, reserve enabled, `allow_manual_topup`, the global `max_mint_per_operation`, `lifetime_minted + amount <= lifetime_received_maximum`, and the rate limits as a hard check (`validate_manual_topup_inputs`, `:318-360`). The amount is exact: this path rejects, it never shrinks. It does not read the ledger balance.
-3. **Mint** with memo `topup:{id}:{key}`, or `topup:{id}` without a key (`:437-455`).
-4. **Commit**, one borrow: release the lock, update the counters as the rebalance does, store the key as `Completed` with the block index (`:457-485`).
+1. **Idempotency, lock and snapshot**, one borrow: a `Completed` key returns the stored response without minting; a `Pending` key is `IdempotencyOperationInProgress`; then the reserve exists, the lock is taken and the key is stored as `Pending` (`:372-416`).
+2. **Validate**, same message, no `await` before it: minting enabled, reserve enabled, `allow_manual_topup`, the global `max_mint_per_operation`, `lifetime_minted + amount <= lifetime_received_maximum`, and the rate limits as a hard check (`validate_manual_topup_inputs`, `:317`). The amount is exact: this path rejects, it never shrinks. It does not read the ledger balance.
+3. **Mint** with memo `topup:{id}:{key}`, or `topup:{id}` without a key (`:440-446`).
+4. **Settle**, one borrow, with `settle_manual_topup` (`api/admin/manual_topup.rs:32`): the lock and the counters through `settle_mint`, as the rebalance does, and the key by the outcome. After a mint the key is stored as `Completed` with the block index.
 
-A failed validation or a failed mint calls `rollback_manual_mint_begin` (`:259`): lock released, `Pending` key dropped.
+A failed validation calls `rollback_manual_mint_begin` (`:264`): lock released, `Pending` key dropped.
+
+### The three outcomes of a mint
+
+`ledger::mint_to` returns `Result<Nat, MintError>` (`services/ledger.rs:113`), and the two settle functions give every outcome an answer for the lock, the counters and the key:
+
+| Outcome                     | When                                                                                                                         | Lock     | Counters                   | Manual key                    |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | -------------------------- | ----------------------------- |
+| Minted (`Ok`)               | The ledger answered with a block index, or with `Duplicate`                                                                  | Released | Amount added, event pushed | `Completed`                   |
+| `MintError::NotMinted`      | The call never left or was rejected before the ledger ran (`is_clean_reject`), or the ledger answered with a `TransferError` | Released | Unchanged                  | Dropped, a retry may reuse it |
+| `MintError::OutcomeUnknown` | Any other failed call (the ledger trapped or stopped, an unknown system error) or a reply that does not decode               | **Kept** | Unchanged                  | **Kept `Pending`**            |
+
+After an unknown outcome the tokens may exist. The reserve stays locked, so nothing can mint to it against counters that may be short, and a retry with the same key cannot mint twice. A controller reads the ledger (the memo names the operation), then calls `release_stuck_mint_state`. The steps for the operator are in [`src/minter/README.md`](../../src/minter/README.md). Sorting a new kind of failure into the wrong row is a money bug: when in doubt it is `OutcomeUnknown`.
 
 ### What a change here must keep
 
@@ -75,10 +87,10 @@ A failed validation or a failed mint calls `rollback_manual_mint_begin` (`:259`)
 
 ## Calls to other canisters
 
-- The minter calls one canister, the ledger in `State.ledger_id`, with two methods: `icrc1_balance_of` and `icrc1_transfer`, both in `services/ledger.rs`, both `Call::bounded_wait`, with no cycles attached. A new call goes in that file, or in a sibling client for another canister, never inline in a flow.
+- The minter calls one canister, the ledger in `State.ledger_id`, with two methods, both in `services/ledger.rs`, with no cycles attached: `icrc1_balance_of` with `Call::bounded_wait`, because a read that times out is safe to drop, and `icrc1_transfer` with `Call::unbounded_wait`, because the minter must learn what the ledger did with a mint. A new call goes in that file, or in a sibling client for another canister, never inline in a flow.
 - `ledger_id` is set at install and is never changed by an endpoint.
-- A transport error, a reject or a reply that does not decode becomes `MinterError::LedgerError` with the context in the message (`services/ledger.rs:20-27`, `:57-64`). A ledger `TransferError::Duplicate` is returned as success with the original block (`:68`).
-- The memo is cut to 32 bytes, the ledger's default memo limit (`services/ledger.rs:44`), and `created_at_time` is the minter's `time()` at the call (`:51`).
+- A failed balance read becomes `MinterError::LedgerError` with the context in the message (`services/ledger.rs:22-32`). A failed transfer call is sorted into `NotMinted` or `OutcomeUnknown` by `transfer_call_failed` (`:71`), and the ledger's reply, decoded or not, by `transfer_reply_outcome` (`:87`); only at the edge of the API does a `MintError` become a `MinterError` (`:51`). A ledger `TransferError::Duplicate` is returned as success with the original block (`:96`).
+- The memo is cut to 32 bytes, the ledger's default memo limit (`services/ledger.rs:119`), and `created_at_time` is the minter's `time()` at the call (`:126`).
 - No `STATE` borrow is held across an `await`, and the canister keeps running other messages while it waits: that is why the lock exists.
 
 ## Upgrades
