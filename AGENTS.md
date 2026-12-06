@@ -40,7 +40,7 @@ Full taxonomy and dependency direction: [`docs/ai/structure.md`](./docs/ai/struc
 
 ## 4. The standard
 
-Every change follows the universal standard in [`AntonioVentilii/officina` `standards/code.md`](https://github.com/AntonioVentilii/officina/blob/main/standards/code.md). It is not repeated here; cite a rule by number and name ("rule 5, one value, one place"). What this repo adds:
+Every change follows the code standard in [`docs/ai/code-standard.md`](./docs/ai/code-standard.md). Cite a rule by number and name ("rule 5, one value, one place"). What this repo adds:
 
 1. **Amounts are base units, as `candid::Nat`, and never divided.** One VICI is `10^8` base units; the minter only adds, subtracts after a comparison, and compares. See [`docs/ai/domain.md`](./docs/ai/domain.md#units).
 2. **Pure rules stay pure.** Validation and amount computation live in `services/reserve.rs` and take plain values: no `STATE`, no `time()`, no ledger calls. That is what the unit tests cover.
@@ -70,6 +70,6 @@ Every change follows the universal standard in [`AntonioVentilii/officina` `stan
 
 ## 6. Governance
 
-- **Truth hierarchy**, highest wins: the code, then CI (`.github/workflows/**`), then [CODEOWNERS](./.github/CODEOWNERS), then `docs/ai/**`, then this file and the [standard](https://github.com/AntonioVentilii/officina/blob/main/standards/code.md#truth-hierarchy), then tool layers (`CLAUDE.md`, `.cursor/rules`, copilot instructions). On a contradiction, stop and ask.
+- **Truth hierarchy**, highest wins: the code, then CI (`.github/workflows/**`), then [CODEOWNERS](./.github/CODEOWNERS), then `docs/ai/**`, then this file and the [standard](./docs/ai/code-standard.md#truth-hierarchy), then tool layers (`CLAUDE.md`, `.cursor/rules`, copilot instructions). On a contradiction, stop and ask.
 - **Meta-update rule.** A PR that adds a pattern, a shared helper, a constant, an endpoint, a persisted field, a script, a policy or a workflow updates the matching `docs/ai/**` page in the same PR. The map of which page owns what is in [`docs/ai/governance.md`](./docs/ai/governance.md#meta-update-map).
 - **Security and money findings are handled in the open.** The owner's decision for this repository: the code is public, so a suspected flaw in minting, caps, locks, access or upgrades is an issue or a PR here, not a private advisory. One exception: a flaw that someone who is not a controller could use against the live minter is opened as a PR that already contains its fix, never as an issue that describes it first. See [governance](./docs/ai/governance.md).
