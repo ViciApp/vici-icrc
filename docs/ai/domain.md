@@ -2,7 +2,7 @@
 
 What must stay true about VICI supply, and how the code keeps it true today. Read this before touching an amount, a cap, a fee, the mint path, a ledger call or an upgrade. The product view is in [`TOKENOMICS.md`](../../TOKENOMICS.md) and [`src/minter/README.md`](../../src/minter/README.md); this page is the engineering contract. Paths are relative to `src/minter/src/` unless they start with `scripts/` or a file at the root.
 
-A change that would break a rule here is not a refactor: stop and ask the owner. A suspected break already in the code is reported to the owner in private (this repository is public), never in a PR, an issue or a comment.
+A change that would break a rule here is not a refactor: stop and ask the owner. A suspected break already in the code is reported in the open, as an issue or a PR, as [governance](./governance.md) says.
 
 ## The invariants
 
