@@ -341,8 +341,12 @@ service : (Arg) -> {
 	// [`MinterError::IdempotencyOperationInProgress`].
 	manual_topup_reserve : (ManualTopupArg) -> (ManualTopupReserveResult);
 	// Previews the rebalance outcome for every registered reserve.
+	//
+	// Makes one call to the ledger per reserve, paid with the minter's cycles.
 	preview_rebalance_all_reserves : () -> (vec PreviewRebalanceReserveResult);
 	// Previews the rebalance outcome for a single reserve.
+	//
+	// Makes one call to the ledger, paid with the minter's cycles.
 	preview_rebalance_reserve : (nat64) -> (PreviewRebalanceReserveResult);
 	// Triggers a rebalance for every registered reserve, sequentially.
 	//

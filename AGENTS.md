@@ -46,7 +46,7 @@ Every change follows the universal standard in [`AntonioVentilii/officina` `stan
 2. **Pure rules stay pure.** Validation and amount computation live in `services/reserve.rs` and take plain values: no `STATE`, no `time()`, no ledger calls. That is what the unit tests cover.
 3. **Never hold a `STATE` borrow across an `await`.** Read a snapshot, release, call the ledger, then commit in a new borrow.
 4. **Every mint takes the per-reserve lock** (`reserve_mint_inflight`), releases it on every exit path, and counts what it minted in `lifetime_minted` and `mint_events`. See [the mint pattern](./docs/ai/patterns.md#mint).
-5. **Every endpoint has a guard**: `caller_is_controller` for anything that writes or mints, `caller_is_not_anonymous` for reads and previews.
+5. **Every endpoint has a guard**: `caller_is_controller` for anything that writes, mints or makes the minter call another canister (the previews), `caller_is_not_anonymous` for reads of the minter's own state.
 6. **Errors are `MinterError` variants**, returned through a named result enum per endpoint (`scripts/lint.did.sh` rejects `Result` and `Result_N` in the `.did`).
 7. **Clippy is pedantic and warnings are errors.** A lint that must stay off at one site gets `#[expect(lint)]` with a reason, never `#[allow]` (`allow_attributes` is denied).
 8. **Time is nanoseconds, named `_ns`**, from `ic_cdk::api::time()`. A flow reads it into `now` and passes it to the pure rules; only `ledger::mint_to` reads its own, for the ledger's `created_at_time`.

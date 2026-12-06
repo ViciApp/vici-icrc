@@ -11,7 +11,7 @@ use super::{
     },
 };
 use crate::{
-    guards::{caller_is_controller, caller_is_not_anonymous},
+    guards::caller_is_controller,
     model::{
         GlobalPolicy, IdempotencyRecord, MintEvent, MinterError, ReserveConfig, ReserveRecord,
     },
@@ -469,7 +469,8 @@ async fn manual_topup_reserve(arg: ManualTopupArg) -> ManualTopupReserveResult {
 }
 
 // ---------------------------------------------------------------------------
-// Preview (update because they query the ledger)
+// Preview (update because they query the ledger; controller-only because the
+// minter pays for those calls)
 // ---------------------------------------------------------------------------
 
 /// Computes what a rebalance would do for a single reserve **without**
@@ -515,13 +516,17 @@ async fn preview_inner(id: u64) -> Result<PreviewRebalanceResponse, MinterError>
 }
 
 /// Previews the rebalance outcome for a single reserve.
-#[update(guard = "caller_is_not_anonymous")]
+///
+/// Makes one call to the ledger, paid with the minter's cycles.
+#[update(guard = "caller_is_controller")]
 async fn preview_rebalance_reserve(id: u64) -> PreviewRebalanceReserveResult {
     preview_inner(id).await.into()
 }
 
 /// Previews the rebalance outcome for every registered reserve.
-#[update(guard = "caller_is_not_anonymous")]
+///
+/// Makes one call to the ledger per reserve, paid with the minter's cycles.
+#[update(guard = "caller_is_controller")]
 async fn preview_rebalance_all_reserves() -> Vec<PreviewRebalanceReserveResult> {
     let ids: Vec<u64> = STATE.with_borrow(|s| s.reserves.keys().copied().collect());
     let mut results = Vec::with_capacity(ids.len());

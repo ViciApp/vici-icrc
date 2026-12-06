@@ -119,15 +119,10 @@ The mint call waits for the ledger without a deadline, so a slow ledger delays t
 | `rebalance_all_reserves()`                      | Triggers a rebalance for every reserve sequentially.                                        |
 | `manual_topup_reserve(ManualTopupArg)`          | Mints a specific amount to a reserve.                                                       |
 | `release_stuck_mint_state(ReleaseStuckMintArg)` | Clears a reserve's mint lock (and a pending key) after a controller has checked the ledger. |
+| `preview_rebalance_reserve(id)`                 | Dry-run: shows what a rebalance would do without minting.                                   |
+| `preview_rebalance_all_reserves()`              | Dry-run for all reserves.                                                                   |
 
-### Update methods (any authenticated caller)
-
-| Method                             | Description                                               |
-| ---------------------------------- | --------------------------------------------------------- |
-| `preview_rebalance_reserve(id)`    | Dry-run: shows what a rebalance would do without minting. |
-| `preview_rebalance_all_reserves()` | Dry-run for all reserves.                                 |
-
-Preview methods are `update` (not `query`) because they make inter-canister calls to the ledger to fetch live balances.
+Preview methods are `update` (not `query`) because they make inter-canister calls to the ledger to fetch live balances. The minter pays for those calls, one per reserve, so only a controller can ask for them.
 
 ### Query methods (any authenticated caller)
 
@@ -143,7 +138,7 @@ All query methods reject anonymous callers.
 ## Access control
 
 - **Controller-only** methods use the `caller_is_controller` guard. The call is rejected before the function body runs if the caller is not a canister controller.
-- **Authenticated** methods (queries and previews) use the `caller_is_not_anonymous` guard, blocking the anonymous principal.
+- **Authenticated** methods (the queries) use the `caller_is_not_anonymous` guard, blocking the anonymous principal. They read the minter's own state and call no other canister.
 
 ## State persistence
 

@@ -6,8 +6,8 @@ The patterns the minter really uses, each with an example to copy, and the anti-
 
 - **`*_impl` plus a thin endpoint.** The logic is a private function returning `Result<T, MinterError>`, so it can use `?`; the `#[update]` / `#[query]` function only converts it with `.into()`: `api/admin/api.rs:26` and `api/admin/api.rs:75-78`.
 - **One named result enum per fallible endpoint**, `Ok(T)` / `Err(MinterError)`, with a `From<Result<T, MinterError>>` impl next to it: `api/admin/results.rs:47-62`. Endpoints that cannot fail return the payload directly (`list_reserves`, `get_global_policy`, `get_ledger_id`, `api/query/api.rs:14`, `:51`, `:58`). Large payloads go in a `Box` (`api/query/results.rs:21`). `scripts/lint.did.sh` fails the build if `Result` or `Result_N` shows up in the `.did`.
-- **A guard on every endpoint**, in the attribute: `#[update(guard = "caller_is_controller")]` for anything that writes or mints, `caller_is_not_anonymous` for reads and previews (`guards.rs:5`, `guards.rs:15`). Authorization failures are guard rejections, not `MinterError` values (`model.rs:221-225`).
-- **Previews are `#[update]`**, not queries, because they call the ledger: `api/admin/api.rs:514-575`.
+- **A guard on every endpoint**, in the attribute: `#[update(guard = "caller_is_controller")]` for anything that writes, mints or makes the minter call another canister, `caller_is_not_anonymous` for reads of the minter's own state (`guards.rs:5`, `guards.rs:15`). Authorization failures are guard rejections, not `MinterError` values (`model.rs:221-225`).
+- **Previews are `#[update]`**, not queries, because they call the ledger, and controller-only, because the minter pays for each of those calls: `api/admin/api.rs:478-537`.
 - **Partial updates use `Option<Option<T>>`**: omit keeps, `null` clears, a value sets. The struct carries `#[expect(clippy::option_option)]` with the reason: `api/admin/params.rs:13`.
 
 ## Errors
