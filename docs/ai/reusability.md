@@ -11,12 +11,13 @@ Everything shared in the repo, one line each. Search here before writing a helpe
 
 ## State (`state.rs`)
 
-| Name                | What it does                                                             |
-| ------------------- | ------------------------------------------------------------------------ |
-| `State`             | All canister state: ledger id, reserves, policy, idempotency, mint locks |
-| `STATE`             | The thread-local `RefCell<State>`; `with_borrow` / `with_borrow_mut`     |
-| `save_state`        | Candid-encodes `State` into stable memory (pre_upgrade)                  |
-| `try_restore_state` | Decodes `State` from stable memory, `false` if empty or invalid          |
+| Name                  | What it does                                                                                             |
+| --------------------- | -------------------------------------------------------------------------------------------------------- |
+| `State`               | All canister state: ledger id, reserves, policy, idempotency, mint locks                                 |
+| `STATE`               | The thread-local `RefCell<State>`; `with_borrow` / `with_borrow_mut`                                     |
+| `save_state`          | Candid-encodes `State` into stable memory (pre_upgrade)                                                  |
+| `read_stored_state`   | Reads stable memory without changing it: `StoredState::{Empty, Unreadable, Valid}`                       |
+| `state_after_upgrade` | Pure: the state an upgrade starts from, or the reason to refuse it, from the `Arg` and the `StoredState` |
 
 ## Pure rules (`services/reserve.rs`)
 

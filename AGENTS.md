@@ -50,7 +50,7 @@ Every change follows the universal standard in [`AntonioVentilii/officina` `stan
 6. **Errors are `MinterError` variants**, returned through a named result enum per endpoint (`scripts/lint.did.sh` rejects `Result` and `Result_N` in the `.did`).
 7. **Clippy is pedantic and warnings are errors.** A lint that must stay off at one site gets `#[expect(lint)]` with a reason, never `#[allow]` (`allow_attributes` is denied).
 8. **Time is nanoseconds, named `_ns`**, from `ic_cdk::api::time()`. A flow reads it into `now` and passes it to the pure rules; only `ledger::mint_to` reads its own, for the ledger's `created_at_time`.
-9. **An upgrade of a live minter carries `Arg::Upgrade`.** `Arg::Init` on `post_upgrade` starts from an empty state. See [`docs/ai/domain.md`](./docs/ai/domain.md#upgrades).
+9. **An upgrade of a live minter carries `Arg::Upgrade`.** `Arg::Init` on `post_upgrade` is accepted only over stable memory that was never written; over a stored state the upgrade traps and is rolled back. Keep it that way: nothing but a reinstall may discard the state. See [`docs/ai/domain.md`](./docs/ai/domain.md#upgrades).
 
 ## 5. You are about to... read this first
 

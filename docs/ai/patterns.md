@@ -25,7 +25,8 @@ The patterns the minter really uses, each with an example to copy, and the anti-
 
 ### Stable state
 
-- `pre_upgrade` writes the Candid-encoded `State` with a 4-byte length prefix; `post_upgrade` restores it and traps if it cannot: `state.rs:58`, `state.rs:82`, `lib.rs:54-68`.
+- `pre_upgrade` writes the Candid-encoded `State` with a 4-byte length prefix; `post_upgrade` restores it and traps if it cannot: `state.rs:58`, `state.rs:97`, `lib.rs:50-64`.
+- A lifecycle hook decides nothing itself: it reads (`read_stored_state`), asks a pure function (`state_after_upgrade`, `state.rs:130`) and applies the answer or traps. The function has a unit test per row of its table.
 - So every type reachable from `State` (`ReserveRecord`, `ReserveConfig`, `RateLimits`, `MintEvent`, `GlobalPolicy`, `IdempotencyRecord`, `IdempotencyEntry`) is a stored format. A new field is `Option<T>` (Candid decodes a missing `opt` field as `null`); a removed or renamed field or variant needs a migration. Recipe: [change-persisted-type](./workflows/change-persisted-type.md).
 - Timers do not survive an upgrade: `init` and `post_upgrade` both call `start_rebalance_timer` (`services/timer.rs:18`).
 - What `Arg::Init` and `Arg::Upgrade` do to the state, and why it matters for supply: [upgrades](./domain.md#upgrades).

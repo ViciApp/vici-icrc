@@ -20,7 +20,7 @@ src/minter/
     lib.rs                 init, pre_upgrade, post_upgrade, export_candid!
     guards.rs              caller_is_controller, caller_is_not_anonymous
     model.rs               domain types, Candid arguments, MinterError, internal ComputedRebalance
-    state.rs               State, the STATE thread-local, save_state / try_restore_state
+    state.rs               State, the STATE thread-local, save_state / read_stored_state / state_after_upgrade (+ unit tests)
     api/
       admin/               update endpoints
         api.rs             #[update] functions and their *_impl

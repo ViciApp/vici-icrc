@@ -2,8 +2,8 @@
 
 ## Where tests live
 
-- **Unit tests** sit in a `#[cfg(test)] mod tests` at the bottom of the file they test. Today that is `src/minter/src/services/reserve.rs:425`: the tests over validation, rate limits, pruning and `compute_rebalance`.
-- **No integration tests yet.** `pocket-ic` is a dev-dependency of the minter, but no test uses it. The flows that lock, call the ledger and commit (`services/rebalance.rs`, the manual top-up in `api/admin/api.rs`), the guards, the idempotency keys and the upgrade path (`state.rs`, `lib.rs`) have no automated test today. A change there is proven by hand on a local replica and says so in the PR.
+- **Unit tests** sit in a `#[cfg(test)] mod tests` at the bottom of the file they test. Today: `src/minter/src/services/reserve.rs` (validation, rate limits, pruning, `compute_rebalance`) and `src/minter/src/state.rs` (what an upgrade does for each argument and each content of stable memory).
+- **No integration tests yet.** `pocket-ic` is a dev-dependency of the minter, but no test uses it. The flows that lock, call the ledger and commit (`services/rebalance.rs`, the manual top-up in `api/admin/api.rs`), the guards, the idempotency keys and the reading and writing of stable memory (`state.rs`, `lib.rs`) have no automated test today. A change there is proven by hand on a local replica and says so in the PR.
 
 ## How they are written
 
