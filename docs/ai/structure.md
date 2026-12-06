@@ -24,14 +24,15 @@ src/minter/
     api/
       admin/               update endpoints
         api.rs             #[update] functions and their *_impl
+        manual_topup.rs    what a manual top-up writes once the ledger answered (+ unit tests)
         params.rs          argument types that are not domain types
         results.rs         response structs and one *Result enum per endpoint
         errors.rs          empty
       query/               query endpoints, same split (api.rs, results.rs; params.rs and errors.rs empty)
     services/
       reserve.rs           pure rules: validation, rate limits, compute_rebalance (+ unit tests)
-      rebalance.rs         rebalance_one / rebalance_all: lock, ledger, commit
-      ledger.rs            ICRC-1 client: get_balance, mint_to
+      rebalance.rs         rebalance_one / rebalance_all: lock, ledger, settle_mint (+ unit tests)
+      ledger.rs            ICRC-1 client: get_balance, mint_to, MintError (+ unit tests)
       timer.rs             the hourly rebalance timer
 scripts/                   one script per job; see reusability.md
 .github/workflows/         checks.yml (format, lint), pr-checks.yml (org-wide PR rules),

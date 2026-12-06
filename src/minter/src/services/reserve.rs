@@ -432,7 +432,7 @@ pub(crate) fn compute_rebalance(
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use candid::{Nat, Principal};
     use icrc_ledger_types::icrc1::account::Account;
 
@@ -445,7 +445,7 @@ mod tests {
         GlobalPolicy, MintEvent, MinterError, RateLimits, RebalanceAction, ReserveConfig,
     };
 
-    fn sample_config() -> ReserveConfig {
+    pub(crate) fn sample_config() -> ReserveConfig {
         ReserveConfig {
             account: Account {
                 owner: Principal::anonymous(),

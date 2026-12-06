@@ -37,15 +37,16 @@ Everything shared in the repo, one line each. Search here before writing a helpe
 
 ## Flows and clients (`services/`)
 
-| Name                           | What it does                                                                                  |
-| ------------------------------ | --------------------------------------------------------------------------------------------- |
-| `rebalance::rebalance_one`     | Lock, read balance, compute, rate-cap, mint, commit for one reserve                           |
-| `rebalance::rebalance_all`     | `rebalance_one` for every reserve, sequentially, failures isolated                            |
-| `ledger::get_balance`          | `icrc1_balance_of` on the ledger, errors mapped to `LedgerError`                              |
-| `ledger::mint_to`              | `icrc1_transfer` from the minting account, memo truncated to 32 bytes, `Duplicate` is success |
-| `timer::start_rebalance_timer` | Arms the serial hourly rebalance (`REBALANCE_INTERVAL`)                                       |
+| Name                           | What it does                                                                                                                                    |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rebalance::rebalance_one`     | Lock, read balance, compute, rate-cap, mint, commit for one reserve                                                                             |
+| `rebalance::rebalance_all`     | `rebalance_one` for every reserve, sequentially, failures isolated                                                                              |
+| `ledger::get_balance`          | `icrc1_balance_of` on the ledger, errors mapped to `LedgerError`                                                                                |
+| `ledger::mint_to`              | `icrc1_transfer` from the minting account, memo truncated to 32 bytes, `Duplicate` is success; returns `MintError::{NotMinted, OutcomeUnknown}` |
+| `rebalance::settle_mint`       | Applies a mint's outcome to a reserve: lock, `lifetime_minted`, `MintEvent`, pruning. Every flow that mints ends here                           |
+| `timer::start_rebalance_timer` | Arms the serial hourly rebalance (`REBALANCE_INTERVAL`)                                                                                         |
 
-Private helpers worth reusing inside their file: `release_mint_lock` (`services/rebalance.rs:10`), `rollback_manual_mint_begin` and `validate_manual_topup_inputs` (`api/admin/api.rs:259`, `:318`).
+Private helpers worth reusing inside their file: `release_mint_lock` (`services/rebalance.rs:13`), `rollback_manual_mint_begin` and `validate_manual_topup_inputs` (`api/admin/api.rs:264`, `:317`). `drop_pending_key` and `settle_manual_topup` (`api/admin/manual_topup.rs:13`, `:32`) are shared inside `api/admin`.
 
 ## Types (`model.rs`)
 
