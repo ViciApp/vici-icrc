@@ -8,7 +8,7 @@ The minter is the minting account of the VICI ledger on mainnet (`canister_ids.j
 
 Nothing deploys on merge; deploys are manual `npm run deploy:prod` or `reinstall:*:prod` runs by the owner. A tag `v*` publishes the release assets (`minter.wasm.gz`, `minter.did`, ledger and index) that vici-app pins and installs (`VICI_ICRC_VERSION` in its `scripts/build/download.vici_icrc.minter.sh`).
 
-The repository is public. A suspected security or money bug is told to the owner in private and never written in a PR, an issue, a commit message or a review comment.
+The repository is public, and by the owner's decision so are its findings: a suspected security or money bug is written as an issue, or as a PR when the fix is clear, like any other defect. It says what is wrong, where, what the effect is and who can trigger it, and it leaves the choice between fixes to the owner when the fix changes behaviour. One exception: a flaw that someone who is not a controller could use against the live minter is not described before a fix exists. It is opened directly as a PR that contains the fix, and the owner is told the same day so the fix can be merged and deployed.
 
 ## Protected and generated paths
 

@@ -22,7 +22,7 @@ Fill the sections of [`.github/pull_request_template.md`](../../.github/pull_req
 - Evidence lists the commands run and their result (`cargo test`: 42 passed), and for an API change the `minter.did` diff.
 - Call out any protected path touched (see [governance.md](./governance.md)).
 - No AI attribution lines. Do not start a body line with `Test:` or `Fix:`.
-- Nothing about a suspected security or money bug: that goes to the owner in private.
+- A security or money finding is written like any other defect, in the open; see [governance](./governance.md) for the one case that waits for its fix.
 
 ## Local gates
 
