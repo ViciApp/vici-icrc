@@ -75,7 +75,7 @@ Endpoint-only types: `UpdateReserveArg`, `ReleaseStuckMintArg`, `ManualTopupArg`
 | `did.sh`                                         | Builds the wasm and extracts `minter.did` with candid-extractor                           |
 | `build.minter.args.sh`                           | Writes the minter `Arg` (Init or Upgrade) for `DFX_NETWORK`                               |
 | `build.ledger.args.sh`                           | Writes the ledger init or upgrade argument (name, symbol, decimals, fee, minting account) |
-| `build.index.args.sh`                            | Writes the index-ng init or upgrade argument                                              |
+| `build.index.args.sh`                            | Writes the index-ng init or upgrade argument (`RETRIEVE_BLOCKS_INTERVAL_SECONDS`)         |
 | `check.canister.installed.sh`                    | Exit 0 if a canister has a module; picks Init vs Upgrade                                  |
 | `download.ledger.sh`, `download-immutable.sh`    | Fetch ledger and index wasm and did into `target/ic/`, skipping repeats                   |
 | `init.reserves.sh`                               | Registers the ten VICI reserves with their caps (`DRY_RUN=1` prints the calls)            |
