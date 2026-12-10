@@ -42,9 +42,10 @@ npm run build                   # when Cargo.toml, Cargo.lock or the build scrip
 ## CI
 
 - `.github/workflows/checks.yml` on every PR, push to `main`, `v*` tag and merge group:
-  - `format`: runs `npm run format` and fails if it changed any file.
+  - `format`: runs `npm run format` on the PR's head commit and ends with [`.github/actions/collect-changes`](../../.github/actions/collect-changes/action.yml), which uploads the files it changed as an artifact, prints the diff and outputs `changed`. It runs `npm ci` and the formatters, so it holds no secret.
+  - `format-apply`: calls the reusable [`apply-changes.yml`](../../.github/workflows/apply-changes.yml), the only job holding the bot key. It never checks out the repository: it decides from the event where the changes may land (a commit onto a same-repo PR branch or a manually dispatched branch, a `bot-format` PR on `main`, a failure on fork PRs, the merge queue and tags), refuses an artifact with anything outside `paths`, then mints a **vici-release-bot** token and lands the files through the Git Data API, on top of the commit `format` checked out. Changes under `.github/workflows/` (the app has no `workflows` permission) and `.github/actions/` (local actions run in later jobs that hold secrets) are always refused and committed by hand. It does not commit again right after its own `🤖 Apply formatting changes` commit, so a formatter that never converges fails instead of looping. The bot token is what makes CI run on that commit. It needs the `PR_AUTOMATION_BOT_APP_ID` repository variable (the app id) and the `RELEASE_BOT_PRIVATE_KEY` secret, set both as an Actions secret and as a Dependabot secret (Dependabot PRs only see Dependabot secrets); without them any formatting change fails this job. It runs whenever `format` did, as a no-op when nothing changed.
   - `lint`: runs `npm run lint`.
-  - `checks-pass`: fails unless both jobs succeeded. The repository's `checks` ruleset requires it.
+  - `checks-pass`: fails unless `format`, `format-apply` and `lint` succeeded. The repository's `checks` ruleset requires it.
 - `.github/workflows/pr-checks.yml` on every PR and merge group: calls the org-wide pull request rules in `ViciApp/.github` (`.github/workflows/pull-request.yml`, the one copy every ViciApp repository runs): a Conventional Commit title with a scope, and no empty change, checked again for each merge queue entry. The org `baseline` ruleset requires its `pr-checks / pass`, a pull request for every change to `main`, and a Copilot review.
 - `main` merges by squash through the merge queue (this repo's `merge-queue` ruleset). Queuing a PR is merging it: only the owner does it, and an agent never enables auto-merge.
 - Not in CI: `cargo test`, `npm run build`, and a check that `minter.did` matches the code. Those are on you.
@@ -53,7 +54,7 @@ npm run build                   # when Cargo.toml, Cargo.lock or the build scrip
 
 ## After CI fails
 
-- `format` failed: run `npm run format` locally, commit the result.
+- `format-apply` failed on a fork PR or in the merge queue: run `npm run format` locally, commit the result.
 - `lint` failed: fix the code. Never add `#[allow]`, never relax `[workspace.lints]` or a script to get green (rule 11, respect CI).
 - `pr-checks` failed: fix the title, or the PR has become empty against `main`.
 

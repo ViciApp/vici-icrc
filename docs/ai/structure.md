@@ -35,9 +35,10 @@ src/minter/
       ledger.rs            ICRC-1 client: get_balance, mint_to, MintError (+ unit tests)
       timer.rs             the hourly rebalance timer
 scripts/                   one script per job; see reusability.md
-.github/workflows/         checks.yml (format, lint), pr-checks.yml (org-wide PR rules),
-                           release.yml (tag -> assets)
-.github/actions/           prepare (node, rust, tools), needs_success, add-and-commit
+.github/workflows/         checks.yml (format, format-apply, lint), pr-checks.yml (org-wide
+                           PR rules), release.yml (tag -> assets), apply-changes.yml
+                           (lands formatting changes with the bot app)
+.github/actions/           prepare (node, rust, tools), needs_success, collect-changes
 docs/ai/                   these pages
 ```
 
