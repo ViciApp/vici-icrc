@@ -1,4 +1,4 @@
-# VICI Token — TL;DR
+# VICI Token — TL;DR 
 
 **What:** Reward and coordination token (symbol: **VICI**). Scarce, earned by top users, real utility from day one.
 
