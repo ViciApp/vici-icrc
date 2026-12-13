@@ -24,16 +24,25 @@ runs:
       shell: bash
       run: scripts/setup shfmt
 
+    # cargo-binstall resolves releases through the GitHub API. Without a
+    # token it shares the runners' anonymous rate limit, gets 403 and
+    # retries every two minutes with no upper bound.
     - name: Install binstall
       shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
       run: scripts/setup cargo-binstall
 
     - name: Install cargo dependency sorter
       shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
       run: cargo binstall --no-confirm cargo-sort@1.0.9
 
     - name: Install zizmor
       shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
       run: scripts/setup zizmor
 
     - name: Install yq
