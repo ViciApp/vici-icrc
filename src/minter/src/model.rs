@@ -160,6 +160,26 @@ pub struct AddReserveArg {
     pub label: String,
 }
 
+impl From<AddReserveArg> for ReserveConfig {
+    fn from(arg: AddReserveArg) -> Self {
+        Self {
+            account: arg.account,
+            min_balance: arg.min_balance,
+            target_balance: arg.target_balance,
+            max_balance: arg.max_balance,
+            max_topup_per_rebalance: arg.max_topup_per_rebalance,
+            lifetime_received_minimum: arg.lifetime_received_minimum,
+            lifetime_received_maximum: arg.lifetime_received_maximum,
+            rate_limits: arg.rate_limits,
+            enabled: arg.enabled,
+            allow_manual_topup: arg.allow_manual_topup,
+            allow_auto_rebalance: arg.allow_auto_rebalance,
+            purpose: arg.purpose,
+            label: arg.label,
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Global policy
 // ---------------------------------------------------------------------------
