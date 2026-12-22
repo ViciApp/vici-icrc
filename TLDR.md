@@ -1,10 +1,10 @@
-# VICI Token — TL;DR
+# VICI Token: TL;DR
 
 **What:** Reward and coordination token (symbol: **VICI**). Scarce, earned by top users, real utility from day one.
 
 **Total supply:** 1,000,000,000 VICI
 
-**Who earns:** Top and most active users — not everyone.
+**Who earns:** Top and most active users, not everyone.
 
 ---
 
@@ -21,7 +21,7 @@
 | **campaign**  | 22.5M  | 5%       | Ecosystem partners, event participants             | yes, ~5k VICI/day  |
 | **buffer**    | 22.5M  | 5%       | Reserved for future needs                          | manual only        |
 
-### Non-community (550M, 55%) — all manual
+### Non-community (550M, 55%), all manual
 
 | Reserve       | Cap  | %   | When                                            |
 | ------------- | ---- | --- | ----------------------------------------------- |
@@ -68,16 +68,16 @@ Users never interact with the minter. They just see VICI arrive.
 
 ## VICI utility (not money, not the betting currency)
 
-- **Feature access** — advanced prediction modes, premium analytics, private competitions
-- **Status** — VICI earnings as visible indicator of skill and contribution
-- **Staking** — stake to create markets, back predictions, serve as oracle
-- **Governance** — voting on platform parameters (where enabled)
+- **Feature access**: advanced prediction modes, premium analytics, private competitions
+- **Status**: VICI earnings as visible indicator of skill and contribution
+- **Staking**: stake to create markets, back predictions, serve as oracle
+- **Governance**: voting on platform parameters (where enabled)
 
 ---
 
 ## Key design choices
 
-- **Scarce.** Not everyone earns VICI — it requires accuracy, contribution, or protocol-level work.
+- **Scarce.** Not everyone earns VICI: it requires accuracy, contribution, or protocol-level work.
 - **Not settlement.** VICI is not the betting currency. Settlement (stablecoin) is a separate, future layer.
 - **Not XP.** XP is for gameplay (everyone earns). VICI is the upside (top users earn).
 - **Minter is dumb.** It only refills wallets. The app decides who gets what.
@@ -86,6 +86,6 @@ Users never interact with the minter. They just see VICI arrive.
 
 ## See also
 
-- [Tokenomics](TOKENOMICS.md) — full economic design
-- [Minter README](src/minter/README.md) — how the reserve system works
-- [Vici XP](https://github.com/ViciApp/vici-points) — the gameplay/onboarding token
+- [Tokenomics](TOKENOMICS.md): full economic design
+- [Minter README](src/minter/README.md): how the reserve system works
+- [Vici XP](https://github.com/ViciApp/vici-points): the gameplay/onboarding token
