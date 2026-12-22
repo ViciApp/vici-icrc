@@ -1,7 +1,10 @@
 use candid::{CandidType, Nat};
 use serde::{Deserialize, Serialize};
 
-use crate::model::{MinterError, ReserveConfig, ReserveRecord};
+use crate::{
+    api::from_result,
+    model::{MinterError, ReserveConfig, ReserveRecord},
+};
 
 /// Read-only snapshot of a reserve returned by query methods.
 #[derive(CandidType, Serialize, Deserialize, Clone, Debug)]
@@ -34,11 +37,4 @@ pub enum GetReserveResult {
     Err(MinterError),
 }
 
-impl From<Result<ReserveInfo, MinterError>> for GetReserveResult {
-    fn from(value: Result<ReserveInfo, MinterError>) -> Self {
-        match value {
-            Ok(v) => GetReserveResult::Ok(Box::new(v)),
-            Err(e) => GetReserveResult::Err(e),
-        }
-    }
-}
+from_result!(GetReserveResult, ReserveInfo);

@@ -5,7 +5,7 @@ The patterns the minter really uses, each with an example to copy, and the anti-
 ## Endpoints
 
 - **`*_impl` plus a thin endpoint.** The logic is a private function returning `Result<T, MinterError>`, so it can use `?`; the `#[update]` / `#[query]` function only converts it with `.into()`: `api/admin/api.rs:26` and `api/admin/api.rs:75-78`.
-- **One named result enum per fallible endpoint**, `Ok(T)` / `Err(MinterError)`, with a `From<Result<T, MinterError>>` impl next to it: `api/admin/results.rs:47-62`. Endpoints that cannot fail return the payload directly (`list_reserves`, `get_global_policy`, `get_ledger_id`, `api/query/api.rs:14`, `:43`, `:50`). Large payloads go in a `Box` (`api/query/results.rs:32`). `scripts/lint.did.sh` fails the build if `Result` or `Result_N` shows up in the `.did`.
+- **One named result enum per fallible endpoint**, `Ok(T)` / `Err(MinterError)`, followed by `from_result!(<Enum>, T)` for its `From<Result<T, MinterError>>` (`api/admin/results.rs:51-58`, the macro at `api/mod.rs:7`). Endpoints that cannot fail return the payload directly (`list_reserves`, `get_global_policy`, `get_ledger_id`, `api/query/api.rs:14`, `:43`, `:50`). Large payloads go in a `Box` (`api/query/results.rs:35`). `scripts/lint.did.sh` fails the build if `Result` or `Result_N` shows up in the `.did`.
 - **A guard on every endpoint**, in the attribute: `#[update(guard = "caller_is_controller")]` for anything that writes, mints or makes the minter call another canister, `caller_is_not_anonymous` for reads of the minter's own state (`guards.rs:5`, `guards.rs:15`). Authorization failures are guard rejections, not `MinterError` values (`model.rs:221-225`).
 - **Previews are `#[update]`**, not queries, because they call the ledger, and controller-only, because the minter pays for each of those calls: `api/admin/api.rs:478-537`.
 - **Partial updates use `Option<Option<T>>`**: omit keeps, `null` clears, a value sets. The struct carries `#[expect(clippy::option_option)]` with the reason: `api/admin/params.rs:13`.
@@ -49,10 +49,11 @@ A reserve cannot be removed while it is locked or has a `Pending` key (`api/admi
 
 ## Pure rules
 
-- Validation and amount computation take plain values and return `Result<_, MinterError>` or a value: `services/reserve.rs:58` (`validate_rate_limits`), `:192` (`available_mint_budget`), `:294` (`compute_rebalance`). `now_ns` is a parameter, never `time()` inside.
-- Amounts are `candid::Nat` end to end, subtracted only after a `>` check, so they never underflow (`services/reserve.rs:213-217`).
-- Larger rate-limit windows must be strictly more restrictive; compared by cross-multiplying, never dividing a `Nat` (`services/reserve.rs:45-77`).
-- Time windows use `saturating_sub` for the cutoff, so a clock near zero (tests) does not underflow (`services/reserve.rs:178`, `:271`).
+- Validation and amount computation take plain values and return `Result<_, MinterError>` or a value: `services/reserve.rs:69` (`validate_rate_limits`), `:201` (`available_mint_budget`), `:292` (`compute_rebalance`). `now_ns` is a parameter, never `time()` inside.
+- Amounts are `candid::Nat` end to end, subtracted only after a `>` check, so they never underflow (`services/reserve.rs:214-218`).
+- Every rate-limit window (its name, its length and the `RateLimits` field that caps it) is one row of `WINDOWS` (`services/reserve.rs:41-47`); validation, budget, checks and pruning all iterate it.
+- Larger rate-limit windows must be strictly more restrictive; compared by cross-multiplying, never dividing a `Nat` (`services/reserve.rs:53-82`).
+- Time windows use `saturating_sub` for the cutoff, so a clock near zero (tests) does not underflow (`services/reserve.rs:187`, `:264`).
 
 ## Lints
 
@@ -73,15 +74,14 @@ Do not copy these. Each is a follow-up of its own; fix one only in a PR whose pu
 
 - **A flow in the API layer.** The manual top-up flow, with its own validation, lock and ledger call, lives in `api/admin/api.rs:317-451` and `api/admin/manual_topup.rs`, while the rebalance flow lives in `services/rebalance.rs`. New flows go in `services/`.
 - **Copy-paste around the mint.** The lock-and-snapshot tuple (`services/rebalance.rs:74-90`, `api/admin/api.rs:372-416`; the preview at `api/admin/api.rs:478-490` takes the same snapshot without the lock) and the release-on-error `match` (`services/rebalance.rs:92-106`) are written twice or more. Extend them into one helper before adding a third caller.
-- **Rate-limit windows written three times.** `validate_rate_limits`, `available_mint_budget` and `check_rate_limits` each list the five windows (`services/reserve.rs:59-65`, `:200-206`, `:240-246`), over two sets of constants for the same lengths (`NANOS_PER_*` at `:13-21`, `HOURS_PER_*` at `:28-36`). A sixth window would need five edits.
 - **Repeated result literals.** `compute_rebalance` builds the same zero `Skipped` result five times (`services/reserve.rs:306-411`).
 - **Twin structs and twin validators.** `AddReserveArg` and `ReserveConfig` hold the same fields (`model.rs:72`, `:132`), copied one by one in `api/admin/api.rs:44-58`, and `validate_add_reserve_arg` and `validate_reserve_config` are the same body on each (`services/reserve.rs:140`, `:157`).
 - **Empty modules.** `api/admin/errors.rs`, `api/query/errors.rs` and `api/query/params.rs` hold nothing.
 - **`expect` outside tests and a magic page size.** `state.rs:63` and `:71` call `expect`, and the 64 KiB page size is the literal `65536` twice (`state.rs:68`, `:98`).
 - **Variants nothing returns.** `NotAuthorized`, `AutoRebalanceNotAllowed` and `IdempotencyKeyAlreadyUsed` (`model.rs:229`, `:241`, `:262`) are kept only for the Candid interface. Do not add more reserved variants.
-- **A field no rule reads.** `min_balance` is validated (`services/reserve.rs:114`) and stored, but the cyclical deficit starts at `target_balance` (`services/reserve.rs:328`); its doc comment says otherwise. Do not build on it before the owner settles what it means.
+- **A field no rule reads.** `min_balance` is validated (`services/reserve.rs:123`) and stored, but the cyclical deficit starts at `target_balance` (`services/reserve.rs:326`); its doc comment says otherwise. Do not build on it before the owner settles what it means.
 - **Free text where callers need to branch.** `release_stuck_mint_state_impl` reports a key pending for another reserve as `InvalidConfig` (`api/admin/api.rs:228-230`), and every `Skipped` reason is a sentence.
 - **A map that only grows.** `State.idempotency` (`state.rs:25`) keeps every key forever and is encoded on each upgrade.
-- **Scripts.** `build.sh`, `did.sh`, `download.ledger.sh`, `format.cargo.sh` and `format.sh.sh` run without `set -euo pipefail`; the logo paths in `build.ledger.args.sh` point at an `assets/` folder that does not exist; the ledger-suite release tag is written in five places (`dfx.json`, `download.ledger.sh`) and `DECIMALS=8` in two (`build.ledger.args.sh`, `init.reserves.sh`); the ledger `Upgrade` argument sends `decimals`, a field the pinned ledger's `UpgradeArgs` does not have; `download.ledger.sh` says the ledger is "used for vUSD", a comment from another repository.
+- **Scripts.** The logo paths in `build.ledger.args.sh` point at an `assets/` folder that does not exist; the ledger-suite release tag is written in five places (`dfx.json`, `download.ledger.sh`) and `DECIMALS=8` in two (`build.ledger.args.sh`, `init.reserves.sh`); the ledger `Upgrade` argument sends `decimals`, a field the pinned ledger's `UpgradeArgs` does not have; `download.ledger.sh` says the ledger is "used for vUSD", a comment from another repository.
 - **Tooling written twice or not at all.** The cargo-sort version is in `dev-tools.json` and again in `.github/actions/prepare/action.yml`; `dev-tools.json` pins tools nothing installs (`didc`, `solana`, `ic-wasm`, `cargo-audit`, `cargo-edit`).
 - **Dashes.** The comments of the protected `scripts/build.ledger.args.sh` and `scripts/init.reserves.sh`, and two section banners in `services/reserve.rs` (`:9`, `:24`), still use em and en dashes (rule 14 of the standard), and no lint stops new ones.
