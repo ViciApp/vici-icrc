@@ -2,7 +2,7 @@ use candid::{CandidType, Nat};
 use serde::{Deserialize, Serialize};
 
 pub use crate::model::AddReserveArg;
-use crate::model::RateLimits;
+use crate::model::{RateLimits, ReserveConfig};
 
 /// Arguments for partially updating an existing reserve's configuration.
 ///
@@ -40,6 +40,35 @@ pub struct UpdateReserveArg {
     pub label: Option<String>,
 }
 
+impl UpdateReserveArg {
+    /// `config` with every field this update sets; omitted fields keep their value.
+    pub(crate) fn apply_to(self, config: ReserveConfig) -> ReserveConfig {
+        ReserveConfig {
+            account: config.account,
+            min_balance: self.min_balance.unwrap_or(config.min_balance),
+            target_balance: self.target_balance.unwrap_or(config.target_balance),
+            max_balance: self.max_balance.unwrap_or(config.max_balance),
+            max_topup_per_rebalance: self
+                .max_topup_per_rebalance
+                .unwrap_or(config.max_topup_per_rebalance),
+            lifetime_received_minimum: self
+                .lifetime_received_minimum
+                .or(config.lifetime_received_minimum),
+            lifetime_received_maximum: self
+                .lifetime_received_maximum
+                .unwrap_or(config.lifetime_received_maximum),
+            rate_limits: self.rate_limits.unwrap_or(config.rate_limits),
+            enabled: self.enabled.unwrap_or(config.enabled),
+            allow_manual_topup: self.allow_manual_topup.unwrap_or(config.allow_manual_topup),
+            allow_auto_rebalance: self
+                .allow_auto_rebalance
+                .unwrap_or(config.allow_auto_rebalance),
+            purpose: self.purpose.unwrap_or(config.purpose),
+            label: self.label.unwrap_or(config.label),
+        }
+    }
+}
+
 /// Clears a stuck per-reserve mint lock and optionally drops a pending
 /// idempotency entry (controller-only recovery).
 #[derive(CandidType, Serialize, Deserialize, Clone, Debug)]
@@ -64,4 +93,73 @@ pub struct ManualTopupArg {
     /// `MinterError::IdempotencyOperationInProgress`.  Concurrent mints to the same reserve
     /// fail with `MinterError::ReserveOperationInProgress` (whether or not a key is used).
     pub idempotency_key: Option<String>,
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use candid::Nat;
+
+    use super::UpdateReserveArg;
+    use crate::{model::RateLimits, services::reserve::tests::sample_config};
+
+    pub(crate) fn no_changes() -> UpdateReserveArg {
+        UpdateReserveArg {
+            id: 0,
+            min_balance: None,
+            target_balance: None,
+            max_balance: None,
+            max_topup_per_rebalance: None,
+            lifetime_received_minimum: None,
+            lifetime_received_maximum: None,
+            rate_limits: None,
+            enabled: None,
+            allow_manual_topup: None,
+            allow_auto_rebalance: None,
+            purpose: None,
+            label: None,
+        }
+    }
+
+    #[test]
+    fn omitted_fields_keep_their_value() {
+        let mut config = sample_config();
+        config.max_balance = Some(Nat::from(5000_u64));
+        let updated = no_changes().apply_to(config.clone());
+        assert_eq!(updated.min_balance, config.min_balance);
+        assert_eq!(updated.max_balance, config.max_balance);
+        assert_eq!(updated.label, config.label);
+    }
+
+    #[test]
+    fn a_value_sets_the_field() {
+        let mut arg = no_changes();
+        arg.target_balance = Some(Nat::from(2000_u64));
+        arg.max_balance = Some(Some(Nat::from(9000_u64)));
+        arg.lifetime_received_minimum = Some(Nat::from(700_u64));
+        arg.enabled = Some(false);
+        let updated = arg.apply_to(sample_config());
+        assert_eq!(updated.target_balance, Nat::from(2000_u64));
+        assert_eq!(updated.max_balance, Some(Nat::from(9000_u64)));
+        assert_eq!(updated.lifetime_received_minimum, Some(Nat::from(700_u64)));
+        assert!(!updated.enabled);
+    }
+
+    #[test]
+    fn null_clears_an_optional_field() {
+        let mut config = sample_config();
+        config.max_balance = Some(Nat::from(5000_u64));
+        config.rate_limits = Some(RateLimits {
+            max_amount_per_hour: Some(Nat::from(10_u64)),
+            max_amount_per_day: None,
+            max_amount_per_week: None,
+            max_amount_per_month: None,
+            max_amount_per_year: None,
+        });
+        let mut arg = no_changes();
+        arg.max_balance = Some(None);
+        arg.rate_limits = Some(None);
+        let updated = arg.apply_to(config);
+        assert_eq!(updated.max_balance, None);
+        assert!(updated.rate_limits.is_none());
+    }
 }
