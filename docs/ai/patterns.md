@@ -51,6 +51,7 @@ A reserve cannot be removed while it is locked or has a `Pending` key (`api/admi
 
 - Validation and amount computation take plain values and return `Result<_, MinterError>` or a value: `services/reserve.rs:69` (`validate_rate_limits`), `:162` (`available_mint_budget`), `:253` (`compute_rebalance`). `now_ns` is a parameter, never `time()` inside.
 - Amounts are `candid::Nat` end to end, subtracted only after a `>` check, so they never underflow (`services/reserve.rs:175-179`).
+- A rebalance that mints nothing is built by `skipped`, with its reason and the deficits found so far (`services/reserve.rs:363`).
 - Every rate-limit window (its name, its length and the `RateLimits` field that caps it) is one row of `WINDOWS` (`services/reserve.rs:41-47`); validation, budget, checks and pruning all iterate it.
 - Larger rate-limit windows must be strictly more restrictive; compared by cross-multiplying, never dividing a `Nat` (`services/reserve.rs:53-82`).
 - Time windows use `saturating_sub` for the cutoff, so a clock near zero (tests) does not underflow (`services/reserve.rs:148`, `:225`).
@@ -74,12 +75,11 @@ Do not copy these. Each is a follow-up of its own; fix one only in a PR whose pu
 
 - **A flow in the API layer.** The manual top-up flow, with its own validation, lock and ledger call, lives in `api/admin/api.rs:317-451` and `api/admin/manual_topup.rs`, while the rebalance flow lives in `services/rebalance.rs`. New flows go in `services/`.
 - **Copy-paste around the mint.** The lock-and-snapshot tuple (`services/rebalance.rs:74-90`, `api/admin/api.rs:372-416`; the preview at `api/admin/api.rs:478-490` takes the same snapshot without the lock) and the release-on-error `match` (`services/rebalance.rs:92-106`) are written twice or more. Extend them into one helper before adding a third caller.
-- **Repeated result literals.** `compute_rebalance` builds the same zero `Skipped` result five times (`services/reserve.rs:266-369`).
 - **Twin structs.** `AddReserveArg` and `ReserveConfig` hold the same fields (`model.rs:72`, `:132`), kept apart for the Candid interface; the one copy between them is `From<AddReserveArg> for ReserveConfig` (`model.rs:163`), and both are checked by `validate_reserve_config`.
 - **Empty modules.** `api/admin/errors.rs`, `api/query/errors.rs` and `api/query/params.rs` hold nothing.
 - **`expect` outside tests and a magic page size.** `state.rs:63` and `:71` call `expect`, and the 64 KiB page size is the literal `65536` twice (`state.rs:68`, `:98`).
 - **Variants nothing returns.** `NotAuthorized`, `AutoRebalanceNotAllowed` and `IdempotencyKeyAlreadyUsed` (`model.rs:229`, `:241`, `:262`) are kept only for the Candid interface. Do not add more reserved variants.
-- **A field no rule reads.** `min_balance` is validated (`services/reserve.rs:112`) and stored, but the cyclical deficit starts at `target_balance` (`services/reserve.rs:287`); its doc comment says otherwise. Do not build on it before the owner settles what it means.
+- **A field no rule reads.** `min_balance` is validated (`services/reserve.rs:112`) and stored, but the cyclical deficit starts at `target_balance` (`services/reserve.rs:277`); its doc comment says otherwise. Do not build on it before the owner settles what it means.
 - **Free text where callers need to branch.** `release_stuck_mint_state_impl` reports a key pending for another reserve as `InvalidConfig` (`api/admin/api.rs:228-230`), and every `Skipped` reason is a sentence.
 - **A map that only grows.** `State.idempotency` (`state.rs:25`) keeps every key forever and is encoded on each upgrade.
 - **Scripts.** The logo paths in `build.ledger.args.sh` point at an `assets/` folder that does not exist; the ledger-suite release tag is written in five places (`dfx.json`, `download.ledger.sh`) and `DECIMALS=8` in two (`build.ledger.args.sh`, `init.reserves.sh`); the ledger `Upgrade` argument sends `decimals`, a field the pinned ledger's `UpgradeArgs` does not have; `download.ledger.sh` says the ledger is "used for vUSD", a comment from another repository.
