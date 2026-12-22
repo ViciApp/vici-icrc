@@ -11,7 +11,7 @@ Agent docs for `vici-icrc`. Start from [`AGENTS.md`](../../AGENTS.md); the rules
 | [`patterns.md`](./patterns.md)           | Patterns in use, with `path:line` examples, and named anti-patterns                 |
 | [`reusability.md`](./reusability.md)     | Catalog of every shared function, constant, type and script                         |
 | [`testing.md`](./testing.md)             | Where tests live, how they are written, commands                                    |
-| [`pr-and-ci.md`](./pr-and-ci.md)         | PR title and body, local gates, what CI and release do                              |
+| [`pr-and-ci.md`](./pr-and-ci.md)         | PR title and body, local gates, the quality gate, what CI and release do            |
 | [`workflows/`](./workflows/)             | Step-by-step recipes for the changes this repo sees most                            |
 
 Workflows:
