@@ -1,5 +1,7 @@
 #!/bin/bash
 
+set -euo pipefail
+
 # Download ICRC-1 ledger and index canisters (used for vUSD)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
