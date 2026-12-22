@@ -71,7 +71,7 @@ Private helpers worth reusing inside their file: `release_mint_lock` (`services/
 | `RebalanceResponse`                     | Result of one rebalance, shared by api and services                     |
 | `ComputedRebalance`                     | Internal output of `compute_rebalance` (not in Candid)                  |
 
-Endpoint-only types: `UpdateReserveArg`, `ReleaseStuckMintArg`, `ManualTopupArg` (`api/admin/params.rs`); `ManualTopupResponse`, `PreviewRebalanceResponse` and the `*Result` enums (`api/admin/results.rs`); `ReserveInfo`, `GetReserveResult` (`api/query/results.rs`).
+Endpoint-only types: `UpdateReserveArg`, `ReleaseStuckMintArg`, `ManualTopupArg` (`api/admin/params.rs`); `ManualTopupResponse`, `PreviewRebalanceResponse` and the `*Result` enums (`api/admin/results.rs`); `ReserveInfo` (built from a stored record with `ReserveInfo::new`), `GetReserveResult` (`api/query/results.rs`).
 
 ## Scripts (`scripts/`)
 

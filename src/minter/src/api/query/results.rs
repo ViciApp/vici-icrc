@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     api::from_result,
-    model::{MinterError, ReserveConfig},
+    model::{MinterError, ReserveConfig, ReserveRecord},
 };
 
 /// Read-only snapshot of a reserve returned by query methods.
@@ -15,6 +15,17 @@ pub struct ReserveInfo {
     pub config: ReserveConfig,
     /// Cumulative total of tokens minted to this reserve since creation.
     pub lifetime_minted: Nat,
+}
+
+impl ReserveInfo {
+    /// The snapshot of the stored reserve `record` registered under `id`.
+    pub(crate) fn new(id: u64, record: &ReserveRecord) -> Self {
+        Self {
+            id,
+            config: record.config.clone(),
+            lifetime_minted: record.lifetime_minted.clone(),
+        }
+    }
 }
 
 /// Outcome of retrieving a single reserve's information.
