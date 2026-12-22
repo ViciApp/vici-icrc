@@ -1,28 +1,28 @@
 # VICI tokenomics
 
 > [!TIP]
-> **Looking for the short version?** See the [TL;DR](TLDR.md) — reserves, emission rates, and the full flow in one page.
+> **Looking for the short version?** See the [TL;DR](TLDR.md): reserves, emission rates, and the full flow in one page.
 
-This document describes the intended economic design for the **VICI token** (symbol: **VICI**), the reward and coordination layer of the Vici prediction platform. On-chain, VICI is an **ICRC** token on the Internet Computer. **Economic policy** does not rely on a hard-coded fixed supply in the ledger; it relies on **how the minter is configured** — in particular [reserve accounts](src/minter/README.md) with **lifetime mint caps** and other limits.
+This document describes the intended economic design for the **VICI token** (symbol: **VICI**), the reward and coordination layer of the Vici prediction platform. On-chain, VICI is an **ICRC** token on the Internet Computer. **Economic policy** does not rely on a hard-coded fixed supply in the ledger; it relies on **how the minter is configured**, in particular [reserve accounts](src/minter/README.md) with **lifetime mint caps** and other limits.
 
 ## Dual-token context
 
 Vici operates a dual-token model:
 
-| Token                                                               | Symbol | Role                        | Who earns                        | Friction   |
-| ------------------------------------------------------------------- | ------ | --------------------------- | -------------------------------- | ---------- |
-| **Vici XP** ([vici-points](https://github.com/ViciApp/vici-points)) | VXP    | Gameplay / onboarding layer | Everyone — every user, instantly | Zero       |
-| **VICI Token** (this repo)                                          | VICI   | Reward / coordination layer | Top / most active users — scarce | Higher bar |
+| Token                                                               | Symbol | Role                        | Who earns                       | Friction   |
+| ------------------------------------------------------------------- | ------ | --------------------------- | ------------------------------- | ---------- |
+| **Vici XP** ([vici-points](https://github.com/ViciApp/vici-points)) | VXP    | Gameplay / onboarding layer | Everyone: every user, instantly | Zero       |
+| **VICI Token** (this repo)                                          | VICI   | Reward / coordination layer | Top / most active users: scarce | Higher bar |
 
-A third layer — **settlement** (stablecoin for real-money prediction markets) — is a separate, future concern and is not part of either token.
+A third layer, **settlement** (stablecoin for real-money prediction markets), is a separate, future concern and is not part of either token.
 
 ### Why two tokens?
 
-| Concern              | How the split helps                                                                                                                                                           |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Regulation**       | XP is play money — no MiCA / e-money classification risk. VICI is a coordination/utility asset, not settlement currency. Clean separation avoids "1 token = 1 USD" ambiguity. |
-| **Growth**           | XP removes all friction (no wallet, no money feel). VICI adds scarce upside without being the betting currency.                                                               |
-| **Incentive design** | XP drives engagement (progression, streaks, leaderboard). VICI rewards excellence and contribution. Different tokens for different goals.                                     |
+| Concern              | How the split helps                                                                                                                                                          |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Regulation**       | XP is play money: no MiCA / e-money classification risk. VICI is a coordination/utility asset, not settlement currency. Clean separation avoids "1 token = 1 USD" ambiguity. |
+| **Growth**           | XP removes all friction (no wallet, no money feel). VICI adds scarce upside without being the betting currency.                                                              |
+| **Incentive design** | XP drives engagement (progression, streaks, leaderboard). VICI rewards excellence and contribution. Different tokens for different goals.                                    |
 
 ### Strategy (vs. Polymarket / Kalshi)
 
@@ -75,15 +75,15 @@ The 450M community allocation is split into six on-chain minter reserves, each w
 | **campaign**  | 22.5M      | 5%       | Ecosystem campaigns, partnerships, events                        | yes            |
 | **buffer**    | 22.5M      | 5%       | Strategic reserve for future needs                               | no (manual)    |
 
-Sub-reserve caps sum exactly to 450M. Each is registered as a separate minter reserve with its own principal, so per-category caps are enforced on-chain — not just in application logic.
+Sub-reserve caps sum exactly to 450M. Each is registered as a separate minter reserve with its own principal, so per-category caps are enforced on-chain, not just in application logic.
 
 ### What changed from the single-token model
 
-In the original single-token design, the community 45% included an **onboarding** reserve (15% = 67.5M) for signup and activation bonuses. With the dual-token split, onboarding is now handled entirely by **XP** — the gameplay token where every user earns from day one. The freed allocation is redistributed:
+In the original single-token design, the community 45% included an **onboarding** reserve (15% = 67.5M) for signup and activation bonuses. With the dual-token split, onboarding is now handled entirely by **XP**, the gameplay token where every user earns from day one. The freed allocation is redistributed:
 
-- `forecast` → renamed to **rewards** (40%, up from 30%) — reflects scarcity; not everyone earns VICI for predicting, only the best.
+- `forecast` → renamed to **rewards** (40%, up from 30%). It reflects scarcity: not everyone earns VICI for predicting, only the best.
 - `onboarding` → **removed** (moved to XP).
-- New: **staking** (10%) — staking incentives for market creation, conviction, and oracle operations.
+- New: **staking** (10%): staking incentives for market creation, conviction, and oracle operations.
 
 ---
 
@@ -103,7 +103,7 @@ This is **policy and scheduling**, implemented by:
 - programme-level distribution from community/treasury reserves,
 - and (where applicable) burning or locking outside the minter.
 
-**Intent:** moderate early incentives to reward early contributors, then a long tail to reduce speculative inflation pressure. VICI emission is significantly more conservative than XP emission — scarcity is intentional.
+**Intent:** moderate early incentives to reward early contributors, then a long tail to reduce speculative inflation pressure. VICI emission is significantly more conservative than XP emission: scarcity is intentional.
 
 ### Daily emission budget
 
@@ -117,9 +117,9 @@ Year 1–3 target: **~75M/year = ~100k VICI/day** across all community buckets (
 | **staking**   | 10k          | 70k                  | 20k               | 20k              | 3.65M             |
 | **campaign**  | 5k           | 35k                  | 10k               | 10k              | 1.825M            |
 
-The minter's auto-rebalance timer checks every hour. When a reserve's balance drops below its target, the minter refills it — subject to all configured caps, rate limits, and the lifetime maximum. Daily rate limits are set at 2x the daily budget to allow catch-up after downtime.
+The minter's auto-rebalance timer checks every hour. When a reserve's balance drops below its target, the minter refills it, subject to all configured caps, rate limits, and the lifetime maximum. Daily rate limits are set at 2x the daily budget to allow catch-up after downtime.
 
-All parameters are adjustable at runtime via `update_reserve` — no canister redeployment required.
+All parameters are adjustable at runtime via `update_reserve`: no canister redeployment required.
 
 ---
 
@@ -135,7 +135,7 @@ Core principle: VICI is earned through **excellence and contribution**, not mere
 | Oracle / dispute resolution                   | VICI                                       |
 | Staking (market creation, conviction, oracle) | VICI                                       |
 
-**Design principle:** VICI rewards are tied to **accuracy, contribution, and protocol-level work**. Not everyone earns VICI — it requires demonstrating skill or providing value to the ecosystem. This supports both a compliance-conscious framing and the scarcity that gives VICI real utility.
+**Design principle:** VICI rewards are tied to **accuracy, contribution, and protocol-level work**. Not everyone earns VICI: it requires demonstrating skill or providing value to the ecosystem. This supports both a compliance-conscious framing and the scarcity that gives VICI real utility.
 
 ---
 
@@ -143,10 +143,10 @@ Core principle: VICI is earned through **excellence and contribution**, not mere
 
 VICI has real utility from day one, without needing to be positioned as "money":
 
-- **Feature access** — Advanced prediction modes, premium analytics, private competitions.
-- **Status** — VICI holdings/earnings as a visible indicator of skill and contribution.
-- **Governance** — Voting on market parameters, dispute resolution, platform decisions (where enabled).
-- **Staking** — Stake VICI to create markets, back predictions with conviction, or serve as an oracle.
+- **Feature access**: Advanced prediction modes, premium analytics, private competitions.
+- **Status**: VICI holdings/earnings as a visible indicator of skill and contribution.
+- **Governance**: Voting on market parameters, dispute resolution, platform decisions (where enabled).
+- **Staking**: Stake VICI to create markets, back predictions with conviction, or serve as an oracle.
 
 ---
 
@@ -154,10 +154,10 @@ VICI has real utility from day one, without needing to be positioned as "money":
 
 Staking mechanics are specified at the **application / protocol** layer (not in the ICRC ledger). Intended roles:
 
-1. **Market creation staking** — Stake (e.g. 500 VICI) to create a market; good behaviour → stake returned plus rewards; abuse or spam → **slash / burn** (policy-defined).
-2. **Reputation / confidence staking** — Stake behind predictions (e.g. 1,000 VICI); correct → higher rewards and reputation; wrong → loss of stake or opportunity cost.
-3. **Oracle staking** — Oracles stake to resolve markets; incorrect resolution → **slashed** stake.
-4. **Governance / utility staking (where applicable)** — Fee discounts, voting weight, feature access.
+1. **Market creation staking**: Stake (e.g. 500 VICI) to create a market; good behaviour → stake returned plus rewards; abuse or spam → **slash / burn** (policy-defined).
+2. **Reputation / confidence staking**: Stake behind predictions (e.g. 1,000 VICI); correct → higher rewards and reputation; wrong → loss of stake or opportunity cost.
+3. **Oracle staking**: Oracles stake to resolve markets; incorrect resolution → **slashed** stake.
+4. **Governance / utility staking (where applicable)**: Fee discounts, voting weight, feature access.
 
 Exact percentages, lock durations, and formulas are **not** fixed in this repository; they belong in protocol specs and on-chain logic above the ledger.
 
@@ -167,7 +167,7 @@ Exact percentages, lock durations, and formulas are **not** fixed in this reposi
 
 - **Who:** liquidity providers, market makers, early traders (as defined by each programme).
 - **Rewards:** trading fees plus **VICI emissions** from the liquidity reserve.
-- **Dynamic:** incentive intensity **decreases over time** — bootstrap liquidity early, then rely more on organic fees and market depth.
+- **Dynamic:** incentive intensity **decreases over time**: bootstrap liquidity early, then rely more on organic fees and market depth.
 
 ---
 
@@ -208,7 +208,7 @@ subject to **token-holder governance** where implemented.
 | Investors | 3 years                  |
 | Advisors  | 24 months                |
 
-Vesting is enforced by **legal agreements**, vesting schedules in distribution contracts, and/or locked accounts — not by the ICRC ledger alone.
+Vesting is enforced by **legal agreements**, vesting schedules in distribution contracts, and/or locked accounts, not by the ICRC ledger alone.
 
 ---
 
@@ -253,7 +253,7 @@ The minter and the app backend have distinct responsibilities:
 | **Minter**      | Protocol-level emission control: lifetime caps, rate limits, auto-rebalance |
 | **App backend** | User-level distribution: who earns rewards, per-user caps, anti-Sybil       |
 
-The app backend holds a funded reward wallet (one per community sub-reserve). The minter refills these wallets automatically. The backend distributes tokens to users based on application logic — the minter does not need to know about individual users, activity stats, or reward formulas.
+The app backend holds a funded reward wallet (one per community sub-reserve). The minter refills these wallets automatically. The backend distributes tokens to users based on application logic; the minter does not need to know about individual users, activity stats, or reward formulas.
 
 ### Refill flow
 
@@ -283,12 +283,12 @@ The minter enforces **per-reserve** and **global** limits; it does not encode pr
 
 ## Future improvement: governance-controlled minting
 
-Today, minting policy is enforced by **minter configuration** (admin-controlled reserves, caps, and rate limits). A natural upgrade is to place the **minter under on-chain governance** — for example via the [NNS](https://internetcomputer.org/docs/building-apps/governing-apps/overview) or a dedicated governance canister — so that **changes to minting limits, new reserves, and emission parameters** require a vote by **owners and/or stakers**, aligned with the long-term token design.
+Today, minting policy is enforced by **minter configuration** (admin-controlled reserves, caps, and rate limits). A natural upgrade is to place the **minter under on-chain governance** (for example via the [NNS](https://internetcomputer.org/docs/building-apps/governing-apps/overview) or a dedicated governance canister), so that **changes to minting limits, new reserves, and emission parameters** require a vote by **owners and/or stakers**, aligned with the long-term token design.
 
 ---
 
 ## See also
 
-- [Minter canister — reserves and minting](src/minter/README.md)
+- [Minter canister: reserves and minting](src/minter/README.md)
 - [Project README](README.md)
-- [Vici XP (vici-points)](https://github.com/ViciApp/vici-points) — the gameplay/onboarding token
+- [Vici XP (vici-points)](https://github.com/ViciApp/vici-points): the gameplay/onboarding token
