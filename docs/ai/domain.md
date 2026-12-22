@@ -9,7 +9,7 @@ A change that would break a rule here is not a refactor: stop and ask the owner.
 1. **Only the minter mints.** The ledger's minting account is the minter canister, never a person (`scripts/build.ledger.args.sh` refuses the deploying identity), and the ledger starts with `initial_balances = vec {}`. Every VICI in existence came from `ledger::mint_to` (`services/ledger.rs:113`).
 2. **The minter mints only to registered reserves.** `mint_to` is called from two places, the rebalance (`services/rebalance.rs:135`) and the manual top-up (`api/admin/api.rs:446`), both with the account of a `ReserveRecord`. There is no endpoint that mints to an arbitrary account, and a reserve's account never changes after `add_reserve`.
 3. **Every mint is counted.** A successful mint adds its exact amount to the reserve's `lifetime_minted` and pushes a `MintEvent`, in one place that both flows call: `rebalance::settle_mint` (`services/rebalance.rs:29`). The caps and rate limits below are only as good as these two counters: they must equal what the ledger really minted to that reserve. When the ledger's answer does not say whether it minted, nothing is counted and the reserve stays locked until a controller has checked the ledger: see [the three outcomes of a mint](#the-three-outcomes-of-a-mint).
-4. **No reserve receives more than its `lifetime_received_maximum`.** Checked before every mint against `lifetime_minted` (`services/reserve.rs:374-388`, `api/admin/api.rs:345-353`).
+4. **No reserve receives more than its `lifetime_received_maximum`.** Checked before every mint against `lifetime_minted` (`services/reserve.rs:363-376`, `api/admin/api.rs:345-353`).
 5. **The 1,000,000,000 VICI commitment is the sum of those maximums.** The minter does not check the sum: `scripts/init.reserves.sh` does, once, when the reserves are registered. `remove_reserve` discards a reserve's counters, and `update_reserve` can raise or clear a maximum, so both are owner decisions about supply, not housekeeping.
 6. **One mint at a time per reserve.** `reserve_mint_inflight` holds the reserve id from before the first `await` until the commit (see [the mint pattern](./patterns.md#mint)).
 7. **Only a controller can cause a mint or change a rule.** Every update that writes or mints is `guard = "caller_is_controller"`; the hourly timer is the only other source of mints.
@@ -19,7 +19,7 @@ A change that would break a rule here is not a refactor: stop and ask the owner.
 - **Amounts are base units in a `candid::Nat`**, end to end: arguments, state, ledger calls, results. The minter never sees whole tokens and never reads the decimals; every threshold and cap in a `ReserveConfig` is already in base units.
 - **One VICI is `10^8` base units.** The decimals are set once, when the ledger is installed (`DECIMALS=8` in `scripts/build.ledger.args.sh`), and are the default of `scripts/init.reserves.sh`, which turns whole tokens into base units with `MULT = 10^DECIMALS`. The whole supply is `10^17` base units.
 - **Shell arithmetic is signed 64-bit.** `10^17` fits; the same script with 10 or more decimals would overflow silently. Any number added to a script is checked against that bound.
-- **Time is nanoseconds in a `u64`**, from `ic_cdk::api::time()`, in fields named `_ns`. A month is 30 days and a year 365 days (`services/reserve.rs:13-21`).
+- **Time is nanoseconds in a `u64`**, from `ic_cdk::api::time()`, in fields named `_ns`. A month is 30 days and a year 365 days (`WINDOWS`, `services/reserve.rs:41-47`).
 
 ## Fees
 
@@ -32,8 +32,8 @@ A change that would break a rule here is not a refactor: stop and ask the owner.
 There is none, and it must stay that way.
 
 - The Rust code never divides an amount. Deficits and budgets are sums, differences and comparisons of `Nat`.
-- A `Nat` subtraction that would go negative panics, so every subtraction sits behind a `>` check on the same two values (`services/reserve.rs:213-217`, `:327-335`, `:360-361`, `:375-376`).
-- Rates are compared by cross-multiplying, `limit_large * hours_small < limit_small * hours_large`, never by dividing a limit by a duration (`services/reserve.rs:74-77`).
+- A `Nat` subtraction that would go negative panics, so every subtraction sits behind a `>` check on the same two values (`services/reserve.rs:214-218`, `:316-325`, `:349-350`, `:364-365`).
+- Rates are compared by cross-multiplying, `limit_large * hours_small < limit_small * hours_large`, never by dividing a limit by a duration (`services/reserve.rs:79-82`).
 - The scripts only multiply integers. Fractions of a token are written as whole tokens before the multiplication (`112500000`, not 112.5 million times something).
 
 A rule that needs a ratio (a percentage, a pro-rata share) is a new kind of rule here: say which way it rounds and who gets the remainder, in the PR, before writing it.
@@ -44,7 +44,7 @@ A rule that needs a ratio (a percentage, a pro-rata share) is a new kind of rule
 
 1. **Lock and snapshot**, one borrow: the reserve exists, its id goes into `reserve_mint_inflight` (already there: `ReserveOperationInProgress`), and the flow clones the ledger id, the config, `lifetime_minted`, `mint_events` and the global policy (`:74-90`).
 2. **Read the balance** from the ledger (`:92`).
-3. **Compute** with `reserve::compute_rebalance` (`services/reserve.rs:294`): `MintingDisabled` is an error; a disabled reserve or one with `allow_auto_rebalance = false` is `Skipped`; the raw amount is the larger of the cyclical deficit `target_balance - balance` and the lifetime deficit `lifetime_received_minimum - lifetime_minted`; then the caps, in this order: `max_topup_per_rebalance`, room under `max_balance`, room under `lifetime_received_maximum`, the global `max_mint_per_operation`.
+3. **Compute** with `reserve::compute_rebalance` (`services/reserve.rs:292`): `MintingDisabled` is an error; a disabled reserve or one with `allow_auto_rebalance = false` is `Skipped`; the raw amount is the larger of the cyclical deficit `target_balance - balance` and the lifetime deficit `lifetime_received_minimum - lifetime_minted`; then the caps, in this order: `max_topup_per_rebalance`, room under `max_balance`, room under `lifetime_received_maximum`, the global `max_mint_per_operation`.
 4. **Rate limits, as a soft cap**: read `now`, shrink the amount to `available_mint_budget`, skip if the budget is zero (`:112-131`).
 5. **Mint** with memo `rebalance:{id}` (`:133-135`).
 6. **Settle**, one borrow, with `settle_mint` (`:29`, called at `:137`): what happens to the lock and the counters depends on [the outcome of the mint](#the-three-outcomes-of-a-mint). After a mint: release the lock, add the amount to `lifetime_minted`, push a `MintEvent` stamped with the `now` of step 4, prune events older than a year.
@@ -80,8 +80,8 @@ After an unknown outcome the tokens may exist. The reserve stays locked, so noth
 
 ## Rate limits
 
-- Five optional rolling windows per reserve: hour, day (24 h), week (7 d), month (30 d), year (365 d). Usage in a window is the sum of the `MintEvent`s with `timestamp_ns >= now - window` (`services/reserve.rs:177`).
-- A config is valid only if each larger configured window allows a strictly lower rate than the next smaller one (`validate_rate_limits`, `services/reserve.rs:58`).
+- Five optional rolling windows per reserve: hour, day (24 h), week (7 d), month (30 d), year (365 d). Usage in a window is the sum of the `MintEvent`s with `timestamp_ns >= now - window` (`services/reserve.rs:187`).
+- A config is valid only if each larger configured window allows a strictly lower rate than the next smaller one (`validate_rate_limits`, `services/reserve.rs:69`).
 - The rebalance shrinks to the tightest remaining budget; the manual top-up fails with `RateLimitExceeded`.
 - Events older than a year are pruned after each mint, so no window can be longer than a year without changing `prune_old_events`.
 
@@ -114,4 +114,4 @@ After an unknown outcome the tokens may exist. The reserve stays locked, so noth
 
 ## Numbers that are decisions
 
-Reserve caps and daily budgets (`scripts/init.reserves.sh`), the token's decimals and fee (`scripts/build.ledger.args.sh`), `REBALANCE_INTERVAL` (`services/timer.rs:8`), the window lengths (`services/reserve.rs:13-36`) and the defaults of `GlobalPolicy` (`model.rs:177`) move supply or its pace. An agent proposes a change to one of them and the owner picks; see [governance](./governance.md#never-without-an-explicit-ask).
+Reserve caps and daily budgets (`scripts/init.reserves.sh`), the token's decimals and fee (`scripts/build.ledger.args.sh`), `REBALANCE_INTERVAL` (`services/timer.rs:8`), the window lengths (`WINDOWS`, `services/reserve.rs:41-47`) and the defaults of `GlobalPolicy` (`model.rs:177`) move supply or its pace. An agent proposes a change to one of them and the owner picks; see [governance](./governance.md#never-without-an-explicit-ask).

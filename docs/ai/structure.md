@@ -22,6 +22,7 @@ src/minter/
     model.rs               domain types, Candid arguments, MinterError, internal ComputedRebalance
     state.rs               State, the STATE thread-local, save_state / read_stored_state / state_after_upgrade (+ unit tests)
     api/
+      mod.rs               from_result!, the conversion every result enum uses
       admin/               update endpoints
         api.rs             #[update] functions and their *_impl
         manual_topup.rs    what a manual top-up writes once the ledger answered (+ unit tests)
