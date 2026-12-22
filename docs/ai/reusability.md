@@ -30,6 +30,7 @@ Everything shared in the repo, one line each. Search here before writing a helpe
 | `check_rate_limits`           | Hard error if minting an amount would breach a window                     |
 | `prune_old_events`            | Drops `MintEvent`s older than the largest window (one year)               |
 | `compute_rebalance`           | Mint amount from cyclical and lifetime deficits, after every cap          |
+| `skipped`                     | A `ComputedRebalance` that mints nothing, with its reason (private)       |
 | `NANOS_PER_HOUR` ... `_YEAR`  | Window lengths in nanoseconds, for runtime checks (private)               |
 | `HOURS_PER_HOUR` ... `_YEAR`  | The same lengths in hours, for the progressivity check (private)          |
 | `validate_balance_invariants` | `min <= target <= max`, lifetime `min <= max`, non-empty label (private)  |

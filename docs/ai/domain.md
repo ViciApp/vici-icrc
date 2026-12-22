@@ -9,7 +9,7 @@ A change that would break a rule here is not a refactor: stop and ask the owner.
 1. **Only the minter mints.** The ledger's minting account is the minter canister, never a person (`scripts/build.ledger.args.sh` refuses the deploying identity), and the ledger starts with `initial_balances = vec {}`. Every VICI in existence came from `ledger::mint_to` (`services/ledger.rs:113`).
 2. **The minter mints only to registered reserves.** `mint_to` is called from two places, the rebalance (`services/rebalance.rs:135`) and the manual top-up (`api/admin/api.rs:446`), both with the account of a `ReserveRecord`. There is no endpoint that mints to an arbitrary account, and a reserve's account never changes after `add_reserve`.
 3. **Every mint is counted.** A successful mint adds its exact amount to the reserve's `lifetime_minted` and pushes a `MintEvent`, in one place that both flows call: `rebalance::settle_mint` (`services/rebalance.rs:29`). The caps and rate limits below are only as good as these two counters: they must equal what the ledger really minted to that reserve. When the ledger's answer does not say whether it minted, nothing is counted and the reserve stays locked until a controller has checked the ledger: see [the three outcomes of a mint](#the-three-outcomes-of-a-mint).
-4. **No reserve receives more than its `lifetime_received_maximum`.** Checked before every mint against `lifetime_minted` (`services/reserve.rs:378-394`, `api/admin/api.rs:345-353`).
+4. **No reserve receives more than its `lifetime_received_maximum`.** Checked before every mint against `lifetime_minted` (`services/reserve.rs:374-388`, `api/admin/api.rs:345-353`).
 5. **The 1,000,000,000 VICI commitment is the sum of those maximums.** The minter does not check the sum: `scripts/init.reserves.sh` does, once, when the reserves are registered. `remove_reserve` discards a reserve's counters, and `update_reserve` can raise or clear a maximum, so both are owner decisions about supply, not housekeeping.
 6. **One mint at a time per reserve.** `reserve_mint_inflight` holds the reserve id from before the first `await` until the commit (see [the mint pattern](./patterns.md#mint)).
 7. **Only a controller can cause a mint or change a rule.** Every update that writes or mints is `guard = "caller_is_controller"`; the hourly timer is the only other source of mints.
@@ -32,7 +32,7 @@ A change that would break a rule here is not a refactor: stop and ask the owner.
 There is none, and it must stay that way.
 
 - The Rust code never divides an amount. Deficits and budgets are sums, differences and comparisons of `Nat`.
-- A `Nat` subtraction that would go negative panics, so every subtraction sits behind a `>` check on the same two values (`services/reserve.rs:213-217`, `:328-337`, `:361-362`, `:379-380`).
+- A `Nat` subtraction that would go negative panics, so every subtraction sits behind a `>` check on the same two values (`services/reserve.rs:213-217`, `:327-335`, `:360-361`, `:375-376`).
 - Rates are compared by cross-multiplying, `limit_large * hours_small < limit_small * hours_large`, never by dividing a limit by a duration (`services/reserve.rs:74-77`).
 - The scripts only multiply integers. Fractions of a token are written as whole tokens before the multiplication (`112500000`, not 112.5 million times something).
 

@@ -10,7 +10,7 @@
 Copy the style of `services/reserve.rs`:
 
 - One behaviour per `#[test]`, named for the behaviour in snake case with no `test_` prefix (`redundant_test_prefix` is denied): `caps_at_max_topup_per_rebalance`, `rejects_empty_label`.
-- Fixtures are small builder functions in the test module (`sample_config`, `sample_policy`, `services/reserve.rs:448`); a test mutates the field it is about. `sample_config` is `pub(crate)` so the other test modules build their reserve from it instead of writing a second one.
+- Fixtures are small builder functions in the test module (`sample_config`, `sample_policy`, `services/reserve.rs:442`); a test mutates the field it is about. `sample_config` is `pub(crate)` so the other test modules build their reserve from it instead of writing a second one.
 - Time is a parameter: pass `now_ns` built from the window constants (`NANOS_PER_HOUR * 2`), never call `time()`.
 - Amounts are `Nat::from(1000_u64)` style literals in base units, with the suffix separated (`unseparated_literal_suffix` is denied).
 - Assert the outcome a caller sees: the `RebalanceAction`, the `mint_amount`, or `matches!(r, Err(MinterError::RateLimitExceeded { .. }))`.
