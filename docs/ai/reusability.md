@@ -30,8 +30,8 @@ Everything shared in the repo, one line each. Search here before writing a helpe
 | `check_rate_limits`           | Hard error if minting an amount would breach a window                     |
 | `prune_old_events`            | Drops `MintEvent`s older than the largest window (one year)               |
 | `compute_rebalance`           | Mint amount from cyclical and lifetime deficits, after every cap          |
-| `NANOS_PER_HOUR` ... `_YEAR`  | Window lengths in nanoseconds, for runtime checks (private)               |
-| `HOURS_PER_HOUR` ... `_YEAR`  | The same lengths in hours, for the progressivity check (private)          |
+| `WINDOWS`                     | Every rate-limit window: name, length in hours, its cap (private)         |
+| `NANOS_PER_HOUR`              | The unit window lengths are counted in (private)                          |
 | `validate_balance_invariants` | `min <= target <= max`, lifetime `min <= max`, non-empty label (private)  |
 | `usage_in_window`             | Sum of the mint events inside a rolling window (private)                  |
 
@@ -98,6 +98,6 @@ Endpoint-only types: `UpdateReserveArg`, `ReleaseStuckMintArg`, `ManualTopupArg`
 | Mainnet canister ids                       | `canister_ids.json`                                         |
 | Ledger and index release                   | `dfx.json` (and `scripts/download.ledger.sh`, see patterns) |
 | Rebalance interval                         | `REBALANCE_INTERVAL` in `services/timer.rs`                 |
-| Rate-limit window lengths                  | the constants at the top of `services/reserve.rs`           |
+| Rate-limit window lengths                  | `WINDOWS` in `services/reserve.rs`                          |
 | Crate versions                             | `[workspace.dependencies]` in the root `Cargo.toml`         |
 | CLI tool versions                          | `dev-tools.json`                                            |
