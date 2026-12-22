@@ -21,19 +21,17 @@ Everything shared in the repo, one line each. Search here before writing a helpe
 
 ## Pure rules (`services/reserve.rs`)
 
-| Name                          | What it does                                                              |
-| ----------------------------- | ------------------------------------------------------------------------- |
-| `validate_add_reserve_arg`    | Balance invariants plus rate-limit progressivity for a new reserve        |
-| `validate_reserve_config`     | Same checks on a full config after a partial update                       |
-| `validate_rate_limits`        | Larger windows must be strictly more restrictive                          |
-| `available_mint_budget`       | Minimum remaining budget across configured windows, `None` without limits |
-| `check_rate_limits`           | Hard error if minting an amount would breach a window                     |
-| `prune_old_events`            | Drops `MintEvent`s older than the largest window (one year)               |
-| `compute_rebalance`           | Mint amount from cyclical and lifetime deficits, after every cap          |
-| `NANOS_PER_HOUR` ... `_YEAR`  | Window lengths in nanoseconds, for runtime checks (private)               |
-| `HOURS_PER_HOUR` ... `_YEAR`  | The same lengths in hours, for the progressivity check (private)          |
-| `validate_balance_invariants` | `min <= target <= max`, lifetime `min <= max`, non-empty label (private)  |
-| `usage_in_window`             | Sum of the mint events inside a rolling window (private)                  |
+| Name                         | What it does                                                              |
+| ---------------------------- | ------------------------------------------------------------------------- |
+| `validate_reserve_config`    | Balance invariants plus rate-limit progressivity, new or updated reserve  |
+| `validate_rate_limits`       | Larger windows must be strictly more restrictive                          |
+| `available_mint_budget`      | Minimum remaining budget across configured windows, `None` without limits |
+| `check_rate_limits`          | Hard error if minting an amount would breach a window                     |
+| `prune_old_events`           | Drops `MintEvent`s older than the largest window (one year)               |
+| `compute_rebalance`          | Mint amount from cyclical and lifetime deficits, after every cap          |
+| `NANOS_PER_HOUR` ... `_YEAR` | Window lengths in nanoseconds, for runtime checks (private)               |
+| `HOURS_PER_HOUR` ... `_YEAR` | The same lengths in hours, for the progressivity check (private)          |
+| `usage_in_window`            | Sum of the mint events inside a rolling window (private)                  |
 
 ## Flows and clients (`services/`)
 
@@ -55,7 +53,7 @@ Private helpers worth reusing inside their file: `release_mint_lock` (`services/
 | `Arg`, `InitArg`                        | Install and upgrade argument (`Init { ledger_id }` or `Upgrade`)        |
 | `ReserveConfig`                         | A reserve's account, thresholds, caps, rate limits, flags, label        |
 | `ReserveRecord`                         | `ReserveConfig` plus `lifetime_minted` and `mint_events`                |
-| `AddReserveArg`                         | Argument of `add_reserve` (same fields as `ReserveConfig`)              |
+| `AddReserveArg`                         | Argument of `add_reserve`; `ReserveConfig::from` converts it            |
 | `RateLimits`                            | Optional caps per hour, day, week, month, year                          |
 | `MintEvent`                             | One mint: `timestamp_ns`, `amount`                                      |
 | `GlobalPolicy`                          | `minting_enabled`, `max_mint_per_operation`; default enabled, no cap    |
