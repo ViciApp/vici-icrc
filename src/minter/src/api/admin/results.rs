@@ -1,7 +1,10 @@
 use candid::{CandidType, Nat};
 use serde::{Deserialize, Serialize};
 
-use crate::model::{MinterError, RebalanceAction, RebalanceResponse, ReserveConfig};
+use crate::{
+    api::from_result,
+    model::{MinterError, RebalanceAction, RebalanceResponse, ReserveConfig},
+};
 
 // ---------------------------------------------------------------------------
 // Response structs (success payloads)
@@ -52,14 +55,7 @@ pub enum AddReserveResult {
     Err(MinterError),
 }
 
-impl From<Result<u64, MinterError>> for AddReserveResult {
-    fn from(value: Result<u64, MinterError>) -> Self {
-        match value {
-            Ok(v) => AddReserveResult::Ok(v),
-            Err(e) => AddReserveResult::Err(e),
-        }
-    }
-}
+from_result!(AddReserveResult, u64);
 
 /// Outcome of updating an existing reserve's configuration.
 #[derive(CandidType, Serialize, Deserialize, Clone, Debug)]
@@ -70,14 +66,7 @@ pub enum UpdateReserveResult {
     Err(MinterError),
 }
 
-impl From<Result<(), MinterError>> for UpdateReserveResult {
-    fn from(value: Result<(), MinterError>) -> Self {
-        match value {
-            Ok(()) => UpdateReserveResult::Ok,
-            Err(e) => UpdateReserveResult::Err(e),
-        }
-    }
-}
+from_result!(UpdateReserveResult, ());
 
 /// Outcome of removing a reserve.
 #[derive(CandidType, Serialize, Deserialize, Clone, Debug)]
@@ -88,14 +77,7 @@ pub enum RemoveReserveResult {
     Err(MinterError),
 }
 
-impl From<Result<ReserveConfig, MinterError>> for RemoveReserveResult {
-    fn from(value: Result<ReserveConfig, MinterError>) -> Self {
-        match value {
-            Ok(v) => RemoveReserveResult::Ok(Box::new(v)),
-            Err(e) => RemoveReserveResult::Err(e),
-        }
-    }
-}
+from_result!(RemoveReserveResult, ReserveConfig);
 
 /// Outcome of setting the global minting policy.
 #[derive(CandidType, Serialize, Deserialize, Clone, Debug)]
@@ -106,14 +88,7 @@ pub enum SetGlobalPolicyResult {
     Err(MinterError),
 }
 
-impl From<Result<(), MinterError>> for SetGlobalPolicyResult {
-    fn from(value: Result<(), MinterError>) -> Self {
-        match value {
-            Ok(()) => SetGlobalPolicyResult::Ok,
-            Err(e) => SetGlobalPolicyResult::Err(e),
-        }
-    }
-}
+from_result!(SetGlobalPolicyResult, ());
 
 /// Outcome of a rebalance operation on a single reserve.
 #[derive(CandidType, Serialize, Deserialize, Clone, Debug)]
@@ -124,14 +99,7 @@ pub enum RebalanceReserveResult {
     Err(MinterError),
 }
 
-impl From<Result<RebalanceResponse, MinterError>> for RebalanceReserveResult {
-    fn from(value: Result<RebalanceResponse, MinterError>) -> Self {
-        match value {
-            Ok(v) => RebalanceReserveResult::Ok(v),
-            Err(e) => RebalanceReserveResult::Err(e),
-        }
-    }
-}
+from_result!(RebalanceReserveResult, RebalanceResponse);
 
 /// Outcome of a manual top-up operation.
 #[derive(CandidType, Serialize, Deserialize, Clone, Debug)]
@@ -142,14 +110,7 @@ pub enum ManualTopupReserveResult {
     Err(MinterError),
 }
 
-impl From<Result<ManualTopupResponse, MinterError>> for ManualTopupReserveResult {
-    fn from(value: Result<ManualTopupResponse, MinterError>) -> Self {
-        match value {
-            Ok(v) => ManualTopupReserveResult::Ok(v),
-            Err(e) => ManualTopupReserveResult::Err(e),
-        }
-    }
-}
+from_result!(ManualTopupReserveResult, ManualTopupResponse);
 
 /// Outcome of previewing a rebalance for a single reserve.
 #[derive(CandidType, Serialize, Deserialize, Clone, Debug)]
@@ -160,14 +121,7 @@ pub enum PreviewRebalanceReserveResult {
     Err(MinterError),
 }
 
-impl From<Result<PreviewRebalanceResponse, MinterError>> for PreviewRebalanceReserveResult {
-    fn from(value: Result<PreviewRebalanceResponse, MinterError>) -> Self {
-        match value {
-            Ok(v) => PreviewRebalanceReserveResult::Ok(v),
-            Err(e) => PreviewRebalanceReserveResult::Err(e),
-        }
-    }
-}
+from_result!(PreviewRebalanceReserveResult, PreviewRebalanceResponse);
 
 /// Outcome of clearing stuck mint / idempotency state.
 #[derive(CandidType, Serialize, Deserialize, Clone, Debug)]
@@ -178,11 +132,4 @@ pub enum ReleaseStuckMintResult {
     Err(MinterError),
 }
 
-impl From<Result<(), MinterError>> for ReleaseStuckMintResult {
-    fn from(value: Result<(), MinterError>) -> Self {
-        match value {
-            Ok(()) => ReleaseStuckMintResult::Ok,
-            Err(e) => ReleaseStuckMintResult::Err(e),
-        }
-    }
-}
+from_result!(ReleaseStuckMintResult, ());

@@ -9,6 +9,12 @@ Everything shared in the repo, one line each. Search here before writing a helpe
 | `caller_is_controller`    | Rejects callers that are not canister controllers |
 | `caller_is_not_anonymous` | Rejects the anonymous principal                   |
 
+## Endpoints (`api/`)
+
+| Name          | What it does                                                           |
+| ------------- | ---------------------------------------------------------------------- |
+| `from_result` | Macro: `From<Result<T, MinterError>>` for a result enum (`api/mod.rs`) |
+
 ## State (`state.rs`)
 
 | Name                  | What it does                                                                                             |
@@ -21,17 +27,17 @@ Everything shared in the repo, one line each. Search here before writing a helpe
 
 ## Pure rules (`services/reserve.rs`)
 
-| Name                         | What it does                                                              |
-| ---------------------------- | ------------------------------------------------------------------------- |
-| `validate_reserve_config`    | Balance invariants plus rate-limit progressivity, new or updated reserve  |
-| `validate_rate_limits`       | Larger windows must be strictly more restrictive                          |
-| `available_mint_budget`      | Minimum remaining budget across configured windows, `None` without limits |
-| `check_rate_limits`          | Hard error if minting an amount would breach a window                     |
-| `prune_old_events`           | Drops `MintEvent`s older than the largest window (one year)               |
-| `compute_rebalance`          | Mint amount from cyclical and lifetime deficits, after every cap          |
-| `NANOS_PER_HOUR` ... `_YEAR` | Window lengths in nanoseconds, for runtime checks (private)               |
-| `HOURS_PER_HOUR` ... `_YEAR` | The same lengths in hours, for the progressivity check (private)          |
-| `usage_in_window`            | Sum of the mint events inside a rolling window (private)                  |
+| Name                      | What it does                                                              |
+| ------------------------- | ------------------------------------------------------------------------- |
+| `validate_reserve_config` | Balance invariants plus rate-limit progressivity, new or updated reserve  |
+| `validate_rate_limits`    | Larger windows must be strictly more restrictive                          |
+| `available_mint_budget`   | Minimum remaining budget across configured windows, `None` without limits |
+| `check_rate_limits`       | Hard error if minting an amount would breach a window                     |
+| `prune_old_events`        | Drops `MintEvent`s older than the largest window (one year)               |
+| `compute_rebalance`       | Mint amount from cyclical and lifetime deficits, after every cap          |
+| `WINDOWS`                 | Every rate-limit window: name, length in hours, its cap (private)         |
+| `NANOS_PER_HOUR`          | The unit window lengths are counted in (private)                          |
+| `usage_in_window`         | Sum of the mint events inside a rolling window (private)                  |
 
 ## Flows and clients (`services/`)
 
@@ -96,6 +102,6 @@ Endpoint-only types: `UpdateReserveArg`, `ReleaseStuckMintArg`, `ManualTopupArg`
 | Mainnet canister ids                       | `canister_ids.json`                                         |
 | Ledger and index release                   | `dfx.json` (and `scripts/download.ledger.sh`, see patterns) |
 | Rebalance interval                         | `REBALANCE_INTERVAL` in `services/timer.rs`                 |
-| Rate-limit window lengths                  | the constants at the top of `services/reserve.rs`           |
+| Rate-limit window lengths                  | `WINDOWS` in `services/reserve.rs`                          |
 | Crate versions                             | `[workspace.dependencies]` in the root `Cargo.toml`         |
 | CLI tool versions                          | `dev-tools.json`                                            |
