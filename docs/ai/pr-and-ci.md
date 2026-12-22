@@ -18,7 +18,7 @@ Fill the sections of [`.github/pull_request_template.md`](../../.github/pull_req
 
 - Risk follows [the scale in governance.md](./governance.md#risk-levels): any change under `src/minter/src/` is at least Medium; a change to minting, locks, idempotency, caps, guards or persisted types is High.
 - A High change says, rule by rule, what it does to the invariants of [`domain.md`](./domain.md).
-- Linked Artifacts holds real links (an issue, the PR this one follows) or the word "None". The template's `file:///` placeholders never stay in.
+- Linked Artifacts holds real links (an issue, the PR this one follows) or the word "None".
 - Evidence lists the commands run and their result (`cargo test`: 42 passed), and for an API change the `minter.did` diff.
 - Call out any protected path touched (see [governance.md](./governance.md)).
 - No AI attribution lines. Do not start a body line with `Test:` or `Fix:`.
