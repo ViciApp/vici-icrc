@@ -8,10 +8,10 @@ For the gameplay point system, see [vici-points](https://github.com/ViciApp/vici
 
 ## Dual-token model
 
-| Token          | Symbol | Role                                   | Repo                                                  |
-| -------------- | ------ | -------------------------------------- | ----------------------------------------------------- |
-| **Vici XP**    | VXP    | Gameplay / onboarding — everyone earns | [vici-points](https://github.com/ViciApp/vici-points) |
-| **VICI Token** | VICI   | Reward / coordination — top users earn | **this repo**                                         |
+| Token          | Symbol | Role                                  | Repo                                                  |
+| -------------- | ------ | ------------------------------------- | ----------------------------------------------------- |
+| **Vici XP**    | VXP    | Gameplay / onboarding: everyone earns | [vici-points](https://github.com/ViciApp/vici-points) |
+| **VICI Token** | VICI   | Reward / coordination: top users earn | **this repo**                                         |
 
 ## Standards implemented
 
@@ -71,11 +71,11 @@ It is deployed from the official DFINITY `icrc1-index-ng` WASM release and depen
 
 ### Minter
 
-The **minter canister** is a custom Rust canister that acts as the ledger's minting account. It manages a set of _reserve accounts_ — trusted system accounts whose VICI balance the minter keeps topped up via configurable rebalancing rules.
+The **minter canister** is a custom Rust canister that acts as the ledger's minting account. It manages a set of _reserve accounts_: trusted system accounts whose VICI balance the minter keeps topped up via configurable rebalancing rules.
 
 The minter never mints tokens to arbitrary users. All minting flows through the reserve system with multiple layers of safety controls: global policy flags, per-reserve balance targets, lifetime minimum/maximum guarantees, per-operation caps, and sliding-window rate limits.
 
-A recurring **auto-rebalance timer** (1-hour interval) runs inside the canister, automatically refilling reserves when their balance drops below the configured target. This makes the minter self-operating — no external cron or scheduler required.
+A recurring **auto-rebalance timer** (1-hour interval) runs inside the canister, automatically refilling reserves when their balance drops below the configured target. This makes the minter self-operating: no external cron or scheduler required.
 
 The **app backend** holds funded reserve wallets and distributes VICI to individual users based on reward logic. The minter does not know about individual users.
 
@@ -138,7 +138,7 @@ bash scripts/format.sh
 
 ## Links
 
-- [Vici XP (vici-points)](https://github.com/ViciApp/vici-points) — the gameplay/onboarding token
+- [Vici XP (vici-points)](https://github.com/ViciApp/vici-points): the gameplay/onboarding token
 - [ICRC-1 Standard](https://github.com/dfinity/ICRC-1/blob/main/standards/ICRC-1/README.md)
 - [ICRC-2 Standard](https://github.com/dfinity/ICRC-1/blob/main/standards/ICRC-2/README.md)
 - [ICRC-3 Standard](https://github.com/dfinity/ICRC-1/blob/main/standards/ICRC-3/README.md)
