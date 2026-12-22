@@ -18,7 +18,7 @@ Fill the sections of [`.github/pull_request_template.md`](../../.github/pull_req
 
 - Risk follows [the scale in governance.md](./governance.md#risk-levels): any change under `src/minter/src/` is at least Medium; a change to minting, locks, idempotency, caps, guards or persisted types is High.
 - A High change says, rule by rule, what it does to the invariants of [`domain.md`](./domain.md).
-- Linked Artifacts holds real links (an issue, the PR this one follows) or the word "None". The template's `file:///` placeholders never stay in.
+- Linked Artifacts holds real links (an issue, the PR this one follows) or the word "None".
 - Evidence lists the commands run and their result (`cargo test`: 42 passed), and for an API change the `minter.did` diff.
 - Call out any protected path touched (see [governance.md](./governance.md)).
 - No AI attribution lines. Do not start a body line with `Test:` or `Fix:`.
@@ -38,6 +38,26 @@ npm run build                   # when Cargo.toml, Cargo.lock or the build scrip
 ```
 
 `npm run format` needs the nightly in `dev-tools.json` (rustfmt runs with unstable options), cargo-sort and shfmt; `npm run lint` needs yq, zizmor and shellcheck; `npm run did` needs candid-extractor. `scripts/setup <tool>` installs each at its pinned version.
+
+## Quality gate
+
+`npm run lint` fails on size and smell, not only on style. Each limit for new code lives in one place; read the number there:
+
+| Check                                         | Limit lives in                                                               |
+| --------------------------------------------- | ---------------------------------------------------------------------------- |
+| Lines per function                            | `clippy.toml` `too-many-lines-threshold`                                     |
+| Cognitive complexity per function             | `clippy.toml` `cognitive-complexity-threshold`                               |
+| Arguments per function                        | `clippy.toml` `too-many-arguments-threshold`                                 |
+| Block nesting                                 | `clippy.toml` `excessive-nesting-threshold`                                  |
+| No `unwrap`, `expect`, `panic!` outside tests | `Cargo.toml` `[workspace.lints.clippy]`, `allow-*-in-tests` in `clippy.toml` |
+| Lines per `.rs` file                          | `MAX_LINES` in `scripts/lint.file-size.sh`                                   |
+| Size of each pinned function                  | `BASELINE` in `scripts/lint.fn-size.sh`                                      |
+
+Code that was over a limit when the gate was added is pinned, and the pins only go down:
+
+- A pinned function carries `#[expect(clippy::<lint>, reason = "baseline, pinned in scripts/lint.fn-size.sh")]`, and its measured value is a row of `BASELINE` in `scripts/lint.fn-size.sh`. The script measures each pinned function with clippy and fails if the value grew (split the function) or shrank (lower the pin). Once a function is under the limit, clippy no longer fires and the `expect` fails the build: delete it and its `BASELINE` rows in the same PR.
+- A file over `MAX_LINES` is a row of `BASELINE` in `scripts/lint.file-size.sh`, with its size when the gate was added rounded up to the next 50. The script fails if the file grows past its cap, if the cap is 50 or more above the file (lower it), or if the file is back under `MAX_LINES` (remove the row).
+- Never raise a limit, add an `expect` for these lints or add a baseline row to get a PR green: split the function or the file (rule 11, respect CI).
 
 ## CI
 
