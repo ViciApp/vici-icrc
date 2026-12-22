@@ -9,6 +9,12 @@ Everything shared in the repo, one line each. Search here before writing a helpe
 | `caller_is_controller`    | Rejects callers that are not canister controllers |
 | `caller_is_not_anonymous` | Rejects the anonymous principal                   |
 
+## Endpoints (`api/`)
+
+| Name          | What it does                                                           |
+| ------------- | ---------------------------------------------------------------------- |
+| `from_result` | Macro: `From<Result<T, MinterError>>` for a result enum (`api/mod.rs`) |
+
 ## State (`state.rs`)
 
 | Name                  | What it does                                                                                             |
